@@ -1,0 +1,263 @@
+diff --git a/Castalia/src/node/application/throughputTest/ThroughputTest.cc b/Castalia/src/node/application/throughputTest/ThroughputTest.cc
+index 00823b9..d6d0081 100644
+--- a/Castalia/src/node/application/throughputTest/ThroughputTest.cc
++++ b/Castalia/src/node/application/throughputTest/ThroughputTest.cc
+@@ -67,6 +67,7 @@ void ThroughputTest::timerFiredCallback(int index)
+ {
+ 	switch (index) {
+ 		case SEND_PACKET:{
++			if ((int)par("maxPackets") > 0 && dataSN >= (int)par("maxPackets")) break;
+ 			trace() << "Sending packet #" << dataSN;
+ 			toNetworkLayer(createGenericDataPacket(0, dataSN), recipientAddress.c_str());
+ 			packetsSent[recipientId]++;
+diff --git a/Castalia/src/node/application/throughputTest/ThroughputTest.ned b/Castalia/src/node/application/throughputTest/ThroughputTest.ned
+index 0c3b2d3..852153d 100644
+--- a/Castalia/src/node/application/throughputTest/ThroughputTest.ned
++++ b/Castalia/src/node/application/throughputTest/ThroughputTest.ned
+@@ -30,6 +30,7 @@ simple ThroughputTest like node.application.iApplication {
+ 											// application-level static routing. This way we can
+ 											// have a multi-hop throughput test   
+ 
++	int maxPackets = default (0);	// 0 = illimite
+ 	double packet_rate = default (0);	// packets per second, by default we transmit no packets
+ 	double startupDelay = default (0);	// delay in seconds before the app stars producing packets
+ 
+diff --git a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc
+index f11363b..532aee9 100644
+--- a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc
++++ b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc
+@@ -35,6 +35,7 @@ void BaselineBANMac::startup() {
+  		connectedNID = UNCONNECTED;
+ 		unconnectedNID = 300 + SELF_MAC_ADDRESS;    //we select random unconnected NID
+ 		trace() << "Selected random unconnected NID " << unconnectedNID;
++		if ((bool)par("preConnected")) { connectedHID = 0; connectedNID = SELF_MAC_ADDRESS; }
+ 		scheduledAccessLength = par("scheduledAccessLength");
+ 		scheduledAccessPeriod = par("scheduledAccessPeriod");
+ 		pastSyncIntervalNominal = false;
+@@ -354,16 +355,33 @@ void BaselineBANMac::timerFiredCallback(int index) {
+ }
+ 
+ 
++/* Tri stable de la file d'emission par priorite (nom "WBAN pN" du paquet reseau) */
++static int wbanRank(cPacket *p) {
++	for (; p; p = p->getEncapsulatedPacket())
++		if (strncmp(p->getName(), "WBAN p", 6) == 0) return p->getName()[6] - '0';
++	return 0;
++}
++
++void BaselineBANMac::prioritize() {
++	std::vector<cPacket *> v;
++	while (!TXBuffer.empty()) { v.push_back(TXBuffer.front()); TXBuffer.pop(); }
++	for (int r = 3; r >= 0; r--)
++		for (size_t i = 0; i < v.size(); i++)
++			if (wbanRank(v[i]) == r) TXBuffer.push(v[i]);
++}
++
+ void BaselineBANMac::fromNetworkLayer(cPacket *pkt, int dst) {
+ 	BaselineMacPacket *BaselineBANDataPkt = new BaselineMacPacket("BaselineBAN data packet",MAC_LAYER_PACKET);
+ 	encapsulatePacket(BaselineBANDataPkt,pkt);
+-	setHeaderFields(BaselineBANDataPkt,I_ACK_POLICY,DATA,RESERVED,dst);
++	// correctif : pas d'accuse de reception pour une diffusion
++	setHeaderFields(BaselineBANDataPkt,(dst == BROADCAST_MAC_ADDRESS || dst == BROADCAST_NID) ? N_ACK_POLICY : I_ACK_POLICY,DATA,RESERVED,dst);
+ 	trace() << "Packet received from network layer, making frame. Frame type: " << BaselineBANDataPkt->getFrameType() << " from: " << BaselineBANDataPkt->getSource() << " to: " << BaselineBANDataPkt->getDestination();
+ 
+     int nextHop = neighborhood.getRelay(dst);
+ 
+ 	if (nextHop == connectedHID || nextHop == dst || nextHop == BROADCAST_NID || neighborhood.getOrdenador() == 0) {
+ 		if (bufferPacket(BaselineBANDataPkt)) {
++			prioritize();
+ 			attemptTX();
+ 		} else {
+ 			trace() << "WARNING BaselineBAN MAC buffer overflow";
+@@ -376,6 +394,7 @@ void BaselineBANMac::fromNetworkLayer(cPacket *pkt, int dst) {
+ 		setHeaderFields(BaselineBANRelayPkt, I_ACK_POLICY, DATA, RESERVED, nextHop);
+ 		BaselineBANRelayPkt->setBANSecurity(1);
+ 		if (bufferPacket(BaselineBANRelayPkt)) {
++			prioritize();
+ 			attemptTX();
+ 			collectOutput("MAC Relay", "Sensor sending");
+ 		} else {
+@@ -398,6 +417,16 @@ void BaselineBANMac::fromRadioLayer(cPacket *pkt, double rssi, double lqi) {
+ //    }
+ 
+ 
++    // sink secondaire : ecoute (sans acquitter) les donnees directes adressees au sink principal
++    if (!isHub && (bool)par("overhear") && BaselineBANPkt->getFrameType() == DATA &&
++        BaselineBANPkt->getBANSecurity() == 0 && BaselineBANPkt->getDestination() == 0 &&
++        BaselineBANPkt->getSource() != SELF_MAC_ADDRESS) {
++        BaselineMacPacket *copy = BaselineBANPkt->dup();
++        cPacket *net = decapsulatePacket(copy);
++        if (net) { toNetworkLayer(net); }
++        return;
++    }
++
+     // filter the incoming BaselineBAN packet
+     if (!isPacketForMe(BaselineBANPkt)) return;
+ 
+@@ -422,6 +451,7 @@ void BaselineBANMac::fromRadioLayer(cPacket *pkt, double rssi, double lqi) {
+ 					BaselineBANRelayPkt->setBANSecurity(1);
+ 					trace() << "Relay - Relaying frame from: " << BaselineDataPkt->getSource() << " to: " << BaselineDataPkt->getDestination();
+ 					if (bufferPacket(BaselineBANRelayPkt)) {
++			prioritize();
+ 						attemptTX();
+ 						collectOutput("MAC Relay", "Packet Relayed");
+ 					} else {
+@@ -813,7 +843,7 @@ bool BaselineBANMac::isPacketForMe(BaselineMacPacket *pkt) {
+ 			BaselineConnectionAssignmentPacket *connAssignment = check_and_cast<BaselineConnectionAssignmentPacket*>(pkt);
+ 			if (connAssignment->getRecipientAddress() != SELF_MAC_ADDRESS) {
+ 				// the packet is not for us, but the NID is the same, so we need to choose a new one.
+-				unconnectedNID = 1 + intrand(99);
++				unconnectedNID = 100 + intrand(150);
+ 				if (packetToBeSent) packetToBeSent->setSource(unconnectedNID);
+ 				trace() << "Choosing NEW unconnectedNID = " << unconnectedNID;
+ 				return false;
+@@ -827,7 +857,7 @@ bool BaselineBANMac::isPacketForMe(BaselineMacPacket *pkt) {
+ 			pkt->getFrameSubtype() == B_ACK || pkt->getFrameSubtype() == B_ACK_POLL)) {
+ 			if (packetToBeSent == NULL || currentPacketTransmissions == 0)	{
+ 				trace() << "While unconnected: ACK packet received with no packet to ack, renewing NID";
+-				unconnectedNID = 1 + intrand(99);
++				unconnectedNID = 100 + intrand(150);
+ 				if (packetToBeSent) packetToBeSent->setSource(unconnectedNID);
+ 				trace() << "Choosing NEW unconnectedNID = " << unconnectedNID;
+ 				return false;
+@@ -1219,3 +1249,23 @@ int Neighborhood::getRelay(int address) {
+ 		// not developed
+ 	}
+ }
++
++/* Reprise par le sink secondaire : memes HID et NID (0) que le sink primaire. */
++void BaselineBANMac::takeOver() {
++	Enter_Method("takeOver()");
++	for (int i = CARRIER_SENSING; i <= B_MOVE_REFRESH; i++) cancelTimer(i);
++	if (packetToBeSent) { cancelAndDelete(packetToBeSent); packetToBeSent = NULL; }
++	waitingForACK = false; futureAttemptToTX = false; attemptingToTX = false;
++	currentPacketTransmissions = 0; currentPacketCSFails = 0; backoffCounter = 0;
++	isHub = true; connectedHID = 0; connectedNID = 0;
++	currentFreeConnectedNID = 1;
++	allocationSlotLength = (double) par("allocationSlotLength")/1000.0;
++	beaconPeriodLength = par("beaconPeriodLength");
++	RAP1Length = par("RAP1Length");
++	currentFirstFreeSlot = RAP1Length + 1;
++	lastTxAccessSlot = new AccessSlot[256];
++	reqToSendMoreData = new int[256];
++	for (int i=0; i<256; i++) {lastTxAccessSlot[i].scheduled=0; lastTxAccessSlot[i].polled=0; reqToSendMoreData[i]=0;}
++	toRadioLayer(createRadioCommand(SET_STATE, RX)); isRadioSleeping = false;
++	setTimer(SEND_BEACON, 0);
++}
+diff --git a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.h b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.h
+index 87d74cd..79a60c6 100644
+--- a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.h
++++ b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.h
+@@ -257,6 +257,10 @@ class BaselineBANMac : public VirtualMac {
+ 
+     public:
+         bool getIsHub() {return this->isHub;}
++        void takeOver();
++        void prioritize();
++        // correctif : un delai negatif declenche le minuteur immediatement
++        void setTimer(int index, simtime_t delai) { VirtualMac::setTimer(index, delai < 0 ? SIMTIME_ZERO : delai); }
+ };
+ 
+ #endif // BaselineBAN_MAC_MODULE_H
+diff --git a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.ned b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.ned
+index 65dcfaa..c4e21d3 100644
+--- a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.ned
++++ b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.ned
+@@ -26,6 +26,8 @@ simple BaselineBANMac like node.communication.mac.iMac {
+ 
+ 	double allocationSlotLength = default(1);	//in msecs, defines how long is a slot
+ 
++	bool overhear = default(false);	// le sink secondaire ecoute les donnees envoyees au sink principal
++	bool preConnected = default(false);	// capteurs associes au sink avant la simulation
+ 	int beaconPeriodLength = default(32);		//in slots, defined for the Hub
+ 	int RAP1Length= default(16);					//in slots, defined for the Hub
+ 	int scheduledAccessLength = default(0);		//in slots, asked by the sensor, default: no scheduled access
+diff --git a/Castalia/src/node/communication/routing/latorRouting/LatorRouting.h b/Castalia/src/node/communication/routing/latorRouting/LatorRouting.h
+index 7093eee..67e6a07 100755
+--- a/Castalia/src/node/communication/routing/latorRouting/LatorRouting.h
++++ b/Castalia/src/node/communication/routing/latorRouting/LatorRouting.h
+@@ -203,6 +203,8 @@ class LatorRouting: public VirtualRouting {
+ 	void resetLifetimeEntry(const char * dest);
+ 
+  protected:
++	// Correctif : un delai negatif (expiration deja depassee) declenche le minuteur immediatement
++	void setTimer(int index, simtime_t delai) { VirtualRouting::setTimer(index, delai < 0 ? SIMTIME_ZERO : delai); }
+ 	void startup();
+ 	void finish();
+ 	void fromApplicationLayer(cPacket *, const char *);
+diff --git a/Castalia/src/node/resourceManager/ResourceManager.cc b/Castalia/src/node/resourceManager/ResourceManager.cc
+index 1ee79ed..f9d833d 100644
+--- a/Castalia/src/node/resourceManager/ResourceManager.cc
++++ b/Castalia/src/node/resourceManager/ResourceManager.cc
+@@ -66,9 +66,16 @@ void ResourceManager::calculateEnergySpent()
+ void ResourceManager::handleMessage(cMessage * msg)
+ {
+ 
++	if (msg->isSelfMessage() && !strcmp(msg->getName(), "panne")) {
++		delete msg;
++		destroyNode();
++		return;
++	}
++
+ 	switch (msg->getKind()) {
+ 
+ 		case NODE_STARTUP:{
++			if ((double)par("failAt") > 0) scheduleAt((double)par("failAt"), new cMessage("panne"));
+ 			disabled = false;
+ 			timeOfLastCalculation = simTime();
+ 			energyMsg = new cMessage("Periodic energy calculation", TIMER_SERVICE);
+@@ -105,6 +112,7 @@ void ResourceManager::handleMessage(cMessage * msg)
+ void ResourceManager::finishSpecific()
+ {
+ 	calculateEnergySpent();
++	std::cout << "MESURE E " << getParentModule()->getIndex() << " " << initialEnergy - remainingEnergy << std::endl;
+ 	declareOutput("Consumed Energy");
+ 	collectOutput("Consumed Energy", "", initialEnergy - remainingEnergy);
+ 	declareOutput("Remaining Energy");
+diff --git a/Castalia/src/node/resourceManager/ResourceManager.ned b/Castalia/src/node/resourceManager/ResourceManager.ned
+index ce5eb4e..402723b 100644
+--- a/Castalia/src/node/resourceManager/ResourceManager.ned
++++ b/Castalia/src/node/resourceManager/ResourceManager.ned
+@@ -27,6 +27,7 @@ simple ResourceManager {
+ 	int cpuInitialPowerLevel = default (-1);	// index for the cpuPowerLevels array
+ 	double sigmaCPUClockDrift = default (0.00003);	// the standard deviation of the Drift of the CPU
+ 
++	double failAt = default (0);	// panne du noeud a cet instant (s), 0 = jamais
+ 	double initialEnergy = default (18720);
+ 	// energy of the node in Joules, default value corresponds to two AA batteries
+ 	// source http://www.allaboutbatteries.com/Energy-tables.html
+diff --git a/Castalia/src/node/temperatureManager/TemperatureManager.cc b/Castalia/src/node/temperatureManager/TemperatureManager.cc
+index 824201d..2b76d75 100644
+--- a/Castalia/src/node/temperatureManager/TemperatureManager.cc
++++ b/Castalia/src/node/temperatureManager/TemperatureManager.cc
+@@ -13,6 +13,8 @@
+ 
+ 
+ #include "TemperatureManager.h"
++#include <iostream>
++#include <iomanip>
+ 
+ Define_Module(TemperatureManager);
+ 
+@@ -233,4 +235,7 @@ void TemperatureManager::exportTempHistory(){
+ 	}else{
+ 		counter ++;
+ 	}
+-}
+\ No newline at end of file
++}
++void TemperatureManager::finishSpecific() {
++	std::cout << "MESURE T " << nodenomber << " " << std::setprecision(10) << sensorTemperature - bodyTemperatureReference << std::endl;
++}
+diff --git a/Castalia/src/node/temperatureManager/TemperatureManager.h b/Castalia/src/node/temperatureManager/TemperatureManager.h
+index d2882cc..0118ed6 100644
+--- a/Castalia/src/node/temperatureManager/TemperatureManager.h
++++ b/Castalia/src/node/temperatureManager/TemperatureManager.h
+@@ -69,6 +69,7 @@ class TemperatureManager: public CastaliaModule, public TimerService {
+  protected:
+ 	virtual void initialize();
+ 	void timerFiredCallback(int index);
++	virtual void finishSpecific();
+ 	double calculateTemperature();
+ 	virtual void handleMessage(cMessage * msg);
+ 	

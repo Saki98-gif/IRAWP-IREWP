@@ -1,0 +1,373 @@
+diff --git a/Castalia/src/node/communication/routing/VirtualRouting.cc b/Castalia/src/node/communication/routing/VirtualRouting.cc
+index bef7f49..e0d1032 100644
+--- a/Castalia/src/node/communication/routing/VirtualRouting.cc
++++ b/Castalia/src/node/communication/routing/VirtualRouting.cc
+@@ -11,6 +11,34 @@
+  ****************************************************************************/
+ 
+ #include "VirtualRouting.h"
++#include <cstdio>
++#include <cstdlib>
++#include <fstream>
++#include <vector>
++// Transient failures read from $FAILFILE: "N start end node 0" (node down) or "L start end a b" (link cut)
++namespace {
++struct Failure { char kind; double start, end; int a, b; };
++bool failed(int self, int peer) {
++	static std::vector<Failure> list;
++	static bool loaded = false;
++	if (!loaded) {
++		loaded = true;
++		const char *f = getenv("FAILFILE");
++		std::ifstream in(f ? f : "");
++		Failure x;
++		while (in >> x.kind >> x.start >> x.end >> x.a >> x.b) list.push_back(x);
++	}
++	double now = simTime().dbl();
++	for (size_t i = 0; i < list.size(); i++) {
++		const Failure &x = list[i];
++		if (now < x.start || now >= x.end) continue;
++		if (x.kind == 'N' && x.a == self) return true;
++		if (x.kind == 'L' && ((x.a == self && x.b == peer) || (x.b == self && x.a == peer))) return true;
++	}
++	return false;
++}
++}
++
+ void VirtualRouting::initialize()
+ {
+ 	maxNetFrameSize = par("maxNetFrameSize");
+@@ -53,6 +81,8 @@ void VirtualRouting::toMacLayer(cMessage * msg)
+ void VirtualRouting::toMacLayer(cPacket * pkt, int destination)
+ {
+ 	RoutingPacket *netPacket = check_and_cast <RoutingPacket*>(pkt);
++	if (failed(self, -2)) { delete netPacket; return; }     // node down: nothing is sent
++	printf("EV,MSG,%d,%d,%s\n", netPacket->getEncapsulatedPacket() ? 1 : 0, (int)netPacket->getByteLength(), netPacket->getName());
+ 	netPacket->getNetMacInfoExchange().nextHop = destination;
+ 	send(netPacket, "toMacModule");
+ }
+@@ -131,6 +161,10 @@ void VirtualRouting::handleMessage(cMessage * msg)
+ 			RoutingPacket *netPacket = check_and_cast <RoutingPacket*>(msg);
+ 			trace() << "Received [" << netPacket->getName() << "] from MAC layer";
+ 			NetMacInfoExchange_type info = netPacket->getNetMacInfoExchange();
++			if (failed(self, info.lastHop)) break;               // node down or link cut
++			if (ApplicationPacket *d = dynamic_cast<ApplicationPacket*>(netPacket->getEncapsulatedPacket()))
++				printf("EV,HOP,%d,%d,%s,%u,%.6f\n", info.lastHop, self, d->getAppNetInfoExchange().source.c_str(),
++				       d->getSequenceNumber(), simTime().dbl());
+ 
+ 			/* Control is now passed to a specific routing protocol by calling fromMacLayer()
+ 			 * Notice that after the call we BREAK so that the NET packet gets deleted.
+@@ -203,6 +237,7 @@ void VirtualRouting::handleRadioControlMessage(cMessage * msg)
+ 
+ void VirtualRouting::finish()
+ {
++	printf("EV,EN,%d,%.6f\n", self, 18720.0 - resMgrModule->getRemainingEnergy());
+ 	CastaliaModule::finish();
+ 	cPacket *pkt;
+ 	// clear the buffer from all remaining packets
+diff --git a/Castalia/src/node/communication/routing/aodvRouting/AodvRouting.cc b/Castalia/src/node/communication/routing/aodvRouting/AodvRouting.cc
+index 04c0b31..6dbc512 100755
+--- a/Castalia/src/node/communication/routing/aodvRouting/AodvRouting.cc
++++ b/Castalia/src/node/communication/routing/aodvRouting/AodvRouting.cc
+@@ -14,6 +14,11 @@
+ 
+ #include "AodvRouting.h"
+ #include <csimulation.h>
++#include <cstdio>
++// anycast, as in IREWP: every access point (ids 0-3) accepts destination "0"
++static bool isTarget(const char *dest, const std::string &self) {
++	return self == dest || (std::string(dest) == "0" && atoi(self.c_str()) < 4);
++}
+ 
+ Define_Module(AodvRouting);
+ 
+@@ -71,7 +76,7 @@ void AodvRouting::setRreqBoardcastDropTimer(const char* dest, const char* source
+ 	}
+ 	rreqBroadcast.push(rets);
+ 	if(getTimer(AODV_RREQ_BOARDCAST_DROP_TIMER).dbl()<=0){
+-		setTimer(AODV_RREQ_BOARDCAST_DROP_TIMER, rreqBroadcast.top().lifetime - simTime().dbl());
++		setTimer(AODV_RREQ_BOARDCAST_DROP_TIMER, std::max(0.0, rreqBroadcast.top().lifetime - simTime().dbl()));
+ 	}
+ 
+ }
+@@ -132,7 +137,7 @@ void AodvRouting::setRrepAckTimer(const char* neib){
+ 	ratts.lifetime = simTime().dbl() + 2 * nodeTraversalTime;
+ 	rrepAckExpire.push(ratts);
+ 	if(getTimer(AODV_RREP_ACK_WAIT_TIMER).dbl()<=0){
+-		setTimer(AODV_RREP_ACK_WAIT_TIMER, rrepAckExpire.top().lifetime - simTime().dbl());
++		setTimer(AODV_RREP_ACK_WAIT_TIMER, std::max(0.0, rrepAckExpire.top().lifetime - simTime().dbl()));
+ 	}
+ }
+ 
+@@ -152,7 +157,7 @@ void AodvRouting::setRreqBlacklistTimer(const char* neib){
+ 	rbetts.lifetime = simTime().dbl() + 2 * rreqRetries * nodeTraversalTime * netDiameter;
+ 	rreqBlacklistTimeout.push(rbetts);
+ 	if(getTimer(AODV_RREQ_BLACKLIST_REMOVE_TIMER).dbl()<=0){
+-		setTimer(AODV_RREQ_BLACKLIST_REMOVE_TIMER, rreqBlacklistTimeout.top().lifetime - simTime().dbl());
++		setTimer(AODV_RREQ_BLACKLIST_REMOVE_TIMER, std::max(0.0, rreqBlacklistTimeout.top().lifetime - simTime().dbl()));
+ 	}
+ }
+ 
+@@ -177,7 +182,7 @@ void AodvRouting::setRreqExpirationTimer(const char* dest){
+ 	}
+ 	rreqRequest.push(rets);
+ 	if(getTimer(AODV_RREQ_EXPIRATION_TIMER).dbl()<=0){
+-		setTimer(AODV_RREQ_EXPIRATION_TIMER,rreqRequest.top().lifetime - simTime().dbl());
++		setTimer(AODV_RREQ_EXPIRATION_TIMER,std::max(0.0, rreqRequest.top().lifetime - simTime().dbl()));
+ 	}
+ 
+ }
+@@ -195,13 +200,8 @@ bool AodvRouting::isRreqRequstActive(const char* dest){
+ 		}
+ 	}
+ 	//buffered
+-	if(!rreqBuffer.empty()){
+-		q1 = &(rreqBuffer.front());
+-		for(unsigned int i = 0; i < rreqBuffer.size(); i++){
+-			if(string(q1[i]->getDestinationAodv()).compare(dest)==0){
+-				return true;
+-			}
+-		}
++	for (queue<AodvRREQPacket*> copy = rreqBuffer; !copy.empty(); copy.pop()) {   // fix: deque is not contiguous
++		if (string(copy.front()->getDestinationAodv()).compare(dest) == 0) return true;
+ 	}
+ 	return false;
+ }
+@@ -279,7 +279,7 @@ void AodvRouting::updateRTEntry(const char* destinationAddr,unsigned long destin
+ 	}
+ 	rtExpireSeq.push(rteet);
+ 	if(getTimer(AODV_ROUTING_TABLE_ENTRY_EXPIRATION_TIMER).dbl()<=0){
+-		setTimer(AODV_ROUTING_TABLE_ENTRY_EXPIRATION_TIMER, rtExpireSeq.top().lifetime - simTime().dbl());
++		setTimer(AODV_ROUTING_TABLE_ENTRY_EXPIRATION_TIMER, std::max(0.0, rtExpireSeq.top().lifetime - simTime().dbl()));
+ 	}
+ 	rt->updateEntry(destinationAddr,  destinationSeqNum, isDestinationValid, state, hopCount, nextHopAddr, precursor);
+ }
+@@ -300,7 +300,7 @@ void AodvRouting::updateRTEntry(const char* destinationAddr,unsigned long destin
+ 	}
+ 	rtExpireSeq.push(rteet);
+ 	if(getTimer(AODV_ROUTING_TABLE_ENTRY_EXPIRATION_TIMER).dbl()<=0){
+-		setTimer(AODV_ROUTING_TABLE_ENTRY_EXPIRATION_TIMER, rtExpireSeq.top().lifetime - simTime().dbl());
++		setTimer(AODV_ROUTING_TABLE_ENTRY_EXPIRATION_TIMER, std::max(0.0, rtExpireSeq.top().lifetime - simTime().dbl()));
+ 	}
+ 	rt->updateEntry(destinationAddr,  destinationSeqNum, isDestinationValid, state, hopCount, nextHopAddr, precursor);
+ }
+@@ -309,6 +309,7 @@ void AodvRouting::sendRreqRequest(int hopCount, int rreqID, const char* sourceAo
+ 								unsigned long sSeq, unsigned long dSeq){
+ 	AodvRREQPacket *rreqPacket =
+ 	    new AodvRREQPacket("AODV routing RREQ packet", NETWORK_LAYER_PACKET);
++	rreqPacket->setByteLength(24);
+ 	rreqPacket->setFlagD(false);
+ 	rreqPacket->setFlagG(false);
+ 	rreqPacket->setFlagJ(false);
+@@ -432,7 +433,7 @@ void AodvRouting::fromMacLayer(cPacket * pkt, int srcMacAddress, double rssi, do
+ 
+ void AodvRouting::processDataPackage(AodvDataPacket* pkt){
+ 	AodvDataPacket *ndPacket = pkt->dup();
+-	if(string(pkt->getDestinationAodv()).compare(SELF_NETWORK_ADDRESS)==0){
++	if(isTarget(pkt->getDestinationAodv(), selfAddress)){
+ 		toApplicationLayer(pkt->decapsulate());
+ 		return;
+ 	} else if(rt->isRouteValid(pkt->getDestinationAodv())&&rt->getNextHop(pkt->getDestinationAodv())){
+@@ -460,13 +461,19 @@ void AodvRouting::processAodvRreqPackage(AodvRREQPacket * rreqPackage,int srcMac
+ 	updateRTEntry(rreqPackage->getSource(), 0, false, VALID, 1, rreqPackage->getSource(),NULL);
+ 
+ 	//check if this node has already processed for this rreq, if yes drop packet
++	if(std::string(rreqPackage->getSourceAodv()) == selfAddress) return;   // own request heard back
++	{
++		char key[96];
++		snprintf(key, sizeof key, "%s/%d", rreqPackage->getSourceAodv(), (int)rreqPackage->getRreqID());
++		if(!handledRreq.insert(key).second) return;
++	}
+ 	if(checkExpireEntry(&rreqBroadcast,rreqPackage->getSourceAodv(), rreqPackage->getRreqID())){
+ 		return;
+ 	}
+ 	//update route for the originator
+ 	updateRTEntry(rreqPackage->getSourceAodv(), rreqPackage->getSourceSeqNum(), true, VALID, rreqPackage->getHopCount() + 1, rreqPackage->getSource(),NULL);
+ 
+-	if(!((string(rreqPackage->getDestinationAodv()).compare(SELF_NETWORK_ADDRESS)==0))){ 
++	if(!isTarget(rreqPackage->getDestinationAodv(), selfAddress)){ 
+ 		//forwarding the rreq
+ 		//refer to RFC3561 chapter 6.5
+ 		sendRreqRequest(rreqPackage->getHopCount() + 1,
+@@ -495,7 +502,7 @@ void AodvRouting::processAodvRreqPackage(AodvRREQPacket * rreqPackage,int srcMac
+ 			currSeqNum++;
+ 		}
+ 		setRreqBoardcastDropTimer(rreqPackage->getDestinationAodv(), rreqPackage->getSourceAodv(), rreqPackage->getRreqID());
+-		sendRrepPacket(0, rreqPackage->getSourceAodv(), SELF_NETWORK_ADDRESS,
++		sendRrepPacket(0, rreqPackage->getSourceAodv(), rreqPackage->getDestinationAodv(),
+ 						currSeqNum, 2 * activeRouteTimeout,  false);
+ 	}
+ }
+@@ -514,7 +521,16 @@ void AodvRouting::processAodvRrepPackage(AodvRREPPacket * rrepPackage,int srcMac
+ 				true, VALID, rrepPackage->getHopCount() + 1, rrepPackage->getSource(),
+ 				NULL,rrepPackage->getLifetime());
+ 	if (!(string(rrepPackage->getOriginator()).compare(SELF_NETWORK_ADDRESS)==0)){
+-		//forward the rrep
++		//forward the rrep only if it brings newer or shorter information
++		std::string key = std::string(rrepPackage->getOriginator()) + "/" + rrepPackage->getDestinationAodv();
++		std::pair<unsigned long,int> info(rrepPackage->getDestinationSeqNum(), rrepPackage->getHopCount());
++		std::map<std::string, std::pair<unsigned long,int> >::iterator old = sentRrep.find(key);
++		if(old != sentRrep.end() && !(info.first > old->second.first ||
++				(info.first == old->second.first && info.second < old->second.second))) return;
++		if(rrepPackage->getHopCount() >= netDiameter) return;
++		const char *back = rt->getNextHop(rrepPackage->getOriginator());
++		if(!back || std::string(back) == rrepPackage->getSource()) return;
++		sentRrep[key] = info;
+ 		sendRrepPacket(rrepPackage->getHopCount() + 1,
+ 						rrepPackage->getOriginator(),
+ 						rrepPackage->getDestinationAodv(),
+@@ -559,7 +575,7 @@ void AodvRouting::timerFiredCallback(int index){
+ 	case AODV_RREQ_BOARDCAST_DROP_TIMER:
+ 		rreqBroadcast.pop();
+ 		if(!rreqBroadcast.empty()){
+-			setTimer(AODV_RREQ_BOARDCAST_DROP_TIMER, rreqBroadcast.top().lifetime - simTime().dbl());
++			setTimer(AODV_RREQ_BOARDCAST_DROP_TIMER, std::max(0.0, rreqBroadcast.top().lifetime - simTime().dbl()));
+ 		}
+ 		break;
+ 
+@@ -568,14 +584,14 @@ void AodvRouting::timerFiredCallback(int index){
+ 		if (rreqRequest.top().canceled){ 
+ 			rreqRequest.pop();
+ 			if(!rreqRequest.empty()){
+-				setTimer(AODV_RREQ_EXPIRATION_TIMER, rreqRequest.top().lifetime - simTime().dbl());
++				setTimer(AODV_RREQ_EXPIRATION_TIMER, std::max(0.0, rreqRequest.top().lifetime - simTime().dbl()));
+ 			}
+ 			break;
+ 		}
+ 		string dest1 = string(rreqRequest.top().dest);
+ 		rreqRequest.pop();
+ 		if(!rreqRequest.empty()){
+-			setTimer(AODV_RREQ_EXPIRATION_TIMER, rreqRequest.top().lifetime - simTime().dbl());
++			setTimer(AODV_RREQ_EXPIRATION_TIMER, std::max(0.0, rreqRequest.top().lifetime - simTime().dbl()));
+ 		}
+ 		if(rreqRetryCount[dest1] < rreqRetries){
+ 			//send another rreq
+@@ -616,7 +632,7 @@ void AodvRouting::timerFiredCallback(int index){
+ 			rtExpireSeq.pop();
+ 		}
+ 		if(!rtExpireSeq.empty()){
+-			setTimer(AODV_ROUTING_TABLE_ENTRY_EXPIRATION_TIMER, rtExpireSeq.top().lifetime - simTime().dbl());
++			setTimer(AODV_ROUTING_TABLE_ENTRY_EXPIRATION_TIMER, std::max(0.0, rtExpireSeq.top().lifetime - simTime().dbl()));
+ 		}
+ 	}
+ 		break;
+@@ -639,6 +655,7 @@ void AodvRouting::timerFiredCallback(int index){
+ 			list<string>* affectedDest = new list<string>();
+ 			list<string>* affectedPrecursor = new list<string>();
+ 			rt->reportLinkBroken(neib.c_str(), affectedDest, affectedPrecursor);
++				printf("EV,DET,%s,%s,%.6f\n", SELF_NETWORK_ADDRESS, neib.c_str(), simTime().dbl());
+ 			resetLifetimeEntry(neib.c_str());
+ 			sendRerrMessage(affectedDest, affectedPrecursor);
+ 		}
+@@ -650,13 +667,14 @@ void AodvRouting::timerFiredCallback(int index){
+ 				list<string>* affectedDest = new list<string>();
+ 				list<string>* affectedPrecursor = new list<string>();
+ 				rt->reportLinkBroken(dest3.c_str(), affectedDest, affectedPrecursor);
++				printf("EV,DET,%s,%s,%.6f\n", SELF_NETWORK_ADDRESS, dest3.c_str(), simTime().dbl());
+ 				resetLifetimeEntry(dest3.c_str());
+ 				sendRerrMessage(affectedDest, affectedPrecursor);
+ 			}
+ 			hmExpireSeq.pop();
+ 		}
+ 		if(!hmExpireSeq.empty()){
+-			setTimer(AODV_HELLO_MESSAGE_EXPIRE_TIMER, hmExpireSeq.top().lifetime - simTime().dbl());
++			setTimer(AODV_HELLO_MESSAGE_EXPIRE_TIMER, std::max(0.0, hmExpireSeq.top().lifetime - simTime().dbl()));
+ 		}
+ 	}
+ 		break;
+@@ -680,7 +698,7 @@ void AodvRouting::timerFiredCallback(int index){
+ 		}		
+ 		
+ 		if(!rrepAckExpire.empty()){
+-			setTimer(AODV_RREP_ACK_WAIT_TIMER, rrepAckExpire.top().lifetime - simTime().dbl());
++			setTimer(AODV_RREP_ACK_WAIT_TIMER, std::max(0.0, rrepAckExpire.top().lifetime - simTime().dbl()));
+ 		}
+ 		break;
+ 
+@@ -690,7 +708,7 @@ void AodvRouting::timerFiredCallback(int index){
+ 			rreqBlacklist.remove(node);
+ 			rreqBlacklistTimeout.pop();
+ 			if(!rreqBlacklistTimeout.empty()){
+-				setTimer(AODV_RREQ_BLACKLIST_REMOVE_TIMER, rreqBlacklistTimeout.top().lifetime - simTime().dbl());
++				setTimer(AODV_RREQ_BLACKLIST_REMOVE_TIMER, std::max(0.0, rreqBlacklistTimeout.top().lifetime - simTime().dbl()));
+ 			}
+ 		}
+ 		break;
+@@ -703,6 +721,7 @@ void AodvRouting::timerFiredCallback(int index){
+ 
+ void AodvRouting::sendHelloMessage(){
+ 	AodvHelloMessage* helloMsg = new AodvHelloMessage("AODV hello message packet", NETWORK_LAYER_PACKET);
++	helloMsg->setByteLength(20);
+ 	helloMsg->setSource(SELF_NETWORK_ADDRESS);
+ 	helloMsg->setDestination(BROADCAST_NETWORK_ADDRESS);
+ 	helloMsg->setId(AODV_HELLO_MESSAGE_PACKET);
+@@ -731,6 +750,7 @@ void AodvRouting::sendRrepPacket(int hopCount, const char* orig, const char* des
+ 	if(!rt->getNextHop(orig)) return;
+ 	AodvRREPPacket *rrepPackage =
+ 					new AodvRREPPacket("AODV routing RREP packet", NETWORK_LAYER_PACKET);
++	rrepPackage->setByteLength(20);
+ 	rrepPackage->setFlagA(true);
+ 	rrepPackage->setFlagR(false);
+ 	rrepPackage->setPrefixSz(0);
+@@ -760,7 +780,7 @@ void AodvRouting::processHelloMsg(AodvHelloMessage* msg){
+ 	hmeet.lifetime = allowedHelloLoss * helloInterval + simTime().dbl();
+ 	hmExpireSeq.push(hmeet);
+ 	if(getTimer(AODV_HELLO_MESSAGE_EXPIRE_TIMER).dbl()<=0){
+-		setTimer(AODV_HELLO_MESSAGE_EXPIRE_TIMER, hmExpireSeq.top().lifetime - simTime().dbl());
++		setTimer(AODV_HELLO_MESSAGE_EXPIRE_TIMER, std::max(0.0, hmExpireSeq.top().lifetime - simTime().dbl()));
+ 	}
+ }
+ 
+@@ -777,6 +797,7 @@ void AodvRouting::sendSingleRerrMessage(list<string>* affDest, list<string>* aff
+ 	int destCnt = affDest->size();
+ 	AodvRERRPacket *rerrPackage =
+ 						new AodvRERRPacket("AODV routing RERR packet", NETWORK_LAYER_PACKET);
++	rerrPackage->setByteLength(20);
+ 	rerrPackage->setSource(SELF_NETWORK_ADDRESS);
+ 	rerrPackage->setFlagN(true);
+ 	rerrPackage->setDestCount(destCnt);
+@@ -820,6 +841,7 @@ void AodvRouting::processAodvRerrPackage(AodvRERRPacket* rerrPacket,int srcMacAd
+ void AodvRouting::sendRrepAckPacket(const char* neib){
+ 	AodvRREPAckPacket *rrepaPacket =
+ 						new AodvRREPAckPacket("AODV routing RREP ACK packet", NETWORK_LAYER_PACKET);
++	rrepaPacket->setByteLength(2);
+ 	rrepaPacket->setSource(SELF_NETWORK_ADDRESS);
+ 	rrepaPacket->setDestination(neib);
+ 	rrepaPacket->setId(AODV_RREP_ACK_PACKET);
+diff --git a/Castalia/src/node/communication/routing/aodvRouting/AodvRouting.h b/Castalia/src/node/communication/routing/aodvRouting/AodvRouting.h
+index 4686038..c8ed24b 100755
+--- a/Castalia/src/node/communication/routing/aodvRouting/AodvRouting.h
++++ b/Castalia/src/node/communication/routing/aodvRouting/AodvRouting.h
+@@ -16,6 +16,8 @@
+ #ifndef _AODVROUTING_H_
+ #define _AODVROUTING_H_
+ 
++#include <set>
++#include <map>
+ #include <list>
+ #include <map>
+ #include <queue>
+@@ -185,6 +187,10 @@ class AodvRouting: public VirtualRouting {
+ 	void sendHelloMessage();
+ 	void sendRrepPacket(int hopCount, const char* orig, const char* destAodv, unsigned long dSeq, double lifetime, bool forwarding);
+ 	void sendRrepAckPacket(const char* neib);
++
++  private:
++	std::set<std::string> handledRreq;              // RFC 3561, 6.5: each RREQ is processed once
++	std::map<std::string, std::pair<unsigned long, int> > sentRrep;  // RFC 3561, 6.7
+ };
+ 
+ #endif
+diff --git a/Castalia/src/node/communication/routing/aodvRouting/RoutingTable_rt.cc b/Castalia/src/node/communication/routing/aodvRouting/RoutingTable_rt.cc
+index ad0327c..ac0be13 100755
+--- a/Castalia/src/node/communication/routing/aodvRouting/RoutingTable_rt.cc
++++ b/Castalia/src/node/communication/routing/aodvRouting/RoutingTable_rt.cc
+@@ -48,7 +48,7 @@ Entry* RoutingTable::searchByDest(const char* destination){
+ void RoutingTable::updateEntry(Entry& e){
+     Entry* ec = RoutingTable::searchByDest(e.destinationAddr);
+     if(ec && (!(ec->state==VALID)||(ec->destinationSeqNum < e.destinationSeqNum)||
+-    		((ec->destinationSeqNum = e.destinationSeqNum)&&(ec->hopCount > e.hopCount)))){
++    		((ec->destinationSeqNum == e.destinationSeqNum)&&(ec->hopCount > e.hopCount)))){
+             ec->destinationSeqNum = e.destinationSeqNum;
+             ec->hopCount = e.hopCount;
+             ec->isDestinationValid = e.isDestinationValid;

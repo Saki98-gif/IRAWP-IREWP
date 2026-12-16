@@ -45,21 +45,24 @@ Métriques (`scripts/comparer.py`) : `livre` = mesures reçues / attendues sur t
 Hello et table de voisins ; règle de prochain saut (distance en sauts, température, énergie) ; alerte de niveau 0 (batterie < 50 % ou
 température > 37,00175 °C : alerte au sink, nœud inactif, réplique prend le relais), niveau 1 (plus court chemin évitant les nœuds chauds, sinon
 voisin le moins chaud), niveau 2 (inondation) ; ACK du sink relayé ; 3 retransmissions puis alerte gardée et renvoyée chaque seconde ;
-priorité des messages (réseau et file MAC) ; retour du paquet à l'expéditeur si bloqué ; signalement d'un voisin silencieux (10 périodes Hello) ;
-reprise par le sink secondaire après silence du sink principal ; copie des données au sink secondaire par **écoute** (paramètre MAC `overhear`).
+priorité des messages (réseau et file MAC) ; retour du paquet à l'expéditeur si bloqué ; signalement d'un voisin silencieux (10 périodes Hello, seulement si son lien était fiable auparavant) ;
+reprise par le sink secondaire quand plus aucun nouveau numéro de Hello du sink n'est vu (direct ou relayé) pendant 3 périodes ; copie des données au sink secondaire par **écoute** (paramètre MAC `overhear`).
 
 ## Limites connues
 - **L'actionneur n'est pas simulé** (hypothèse). Le retour à l'expéditeur ne se déclenche jamais dans les scénarios A–G.
-- Sans panne, IRAWP et HEALTH sont proches ; dans le scénario D (sans panne), les mesures de 8 répétitions sur 10 sont identiques.
+- Sans panne, IRAWP et HEALTH sont proches ; dans le scénario D (sans panne), les mesures de 9 répétitions sur 10 sont identiques.
   IRAWP perd environ 1 point de livraison par rapport à HEALTH dans A.
-- Fausses alertes de lien défaillant dues aux pertes de Hello (≈ 15 par simulation en A, 218 en C, 74 en F, 0 en D) ;
-  une fausse reprise du sink secondaire sur les 50 simulations sans panne.
-- Trames envoyées par un relais non écoutées par le sink secondaire (copie 95–97 % des données).
+- Signalement de voisin en panne (`scripts/rapports_voisins.py`) : juste quand un nœud tombe (B, E) ; sans panne, 0,1 faux rapport par simulation en A et B, 0 en D et E.
+  Après une panne du sink (C, F), il reste environ 5 faux rapports par simulation (pertes de Hello autour de la reprise, cause non analysée en détail).
+  Dans G, les rapports concernent le capteur 11 volontairement surchauffé : ils sont corrects, même si le script les compte comme « faux » (il ne connaît que les pannes `failAt`).
+- Aucune reprise injustifiée du sink secondaire sur les 50 simulations sans panne du sink (A, B, D, E, G).
+- Le sink secondaire garde une copie de 84 à 92 % des paquets reçus par le sink principal avant la panne (`scripts/copie_sink_secondaire.py`) ;
+  les trames émises par un relais ne sont pas écoutées (plus nombreuses dans l'architecture 1).
 - Le protocole inter-WBAN (IREWP) n'est pas simulé ici. PERA n'est pas comparé.
 
 ## Modifications de BNS (`patches/bns.patch`)
 Limite de paquets (`ThroughputTest`) ; panne programmée (`ResourceManager.failAt`) ; mesures d'énergie et de température
-(`TemperatureManager`) ; MAC `BaselineBANMac` : reprise par le sink secondaire, association préalable, priorité dans la file d'émission,
+(`TemperatureManager`) ; MAC `BaselineBANMac` : reprise par le sink secondaire (les numéros de séquence du nouveau hub continuent ceux de l'ancien, sinon les nœuds rejettent ses trames comme doublons), association préalable, priorité dans la file d'émission,
 écoute, pas d'ACK sur les diffusions, identifiants MAC uniques ; correctif d'un plantage de LATOR (minuteur dans le passé).
 `installer_bns.sh` retire en outre les dossiers `agent` et `manager` d'Antidote, inutiles ici.
 

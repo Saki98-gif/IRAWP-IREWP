@@ -1,0 +1,7 @@
+Castalia-Trace.txt
+run.log
+runs/
+*.log
+wban/
+__pycache__/
+.DS_Store

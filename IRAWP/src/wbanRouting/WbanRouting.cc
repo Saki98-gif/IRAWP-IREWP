@@ -225,10 +225,13 @@ void WbanRouting::fromMacLayer(cPacket *pkt, int lastHop, double rssi, double lq
 
 	if (p->getType() == W_HELLO) {
 		Neighbour n = { p->getHops(), p->getEnergy(), p->getTemperature(), p->getHelloSeq() };
-		table[p->getSender()] = n; reported.erase(p->getSender()); lastHeard[p->getSender()] = p->getHelloSeq();
+		int s = p->getSender();
+		// fiabilite du lien : 1 si chaque Hello est recu, baisse a chaque Hello manque
+		if (lastHeard.count(s)) { int gap = (int)((simTime().dbl() - lastHeard[s]) / helloInterval + 0.5); if (gap < 1) gap = 1; rel[s] = rel[s] * pow(0.9, gap) + 0.1; } else rel[s] = 0.1;
+		table[s] = n; reported.erase(s); lastHeard[s] = simTime().dbl();
 		if (p->getSender() == 0) lastSinkHello = simTime();
 		if (!isSink && p->getHelloSeq() > lastSeq) {
-			lastSeq = p->getHelloSeq();
+			lastSeq = p->getHelloSeq(); lastSinkHello = simTime();	// un Hello plus recent, meme relaye, prouve que le sink emet
 			if (!inactive) setTimer(T_HELLO, uniform(0.005, 0.05));	// rediffusion avec gigue
 		}
 		return;
@@ -319,8 +322,8 @@ void WbanRouting::timerFiredCallback(int index) {
 					if (it->second.helloSeq >= lastSeq - 1 && it->second.hops + 1 < myHops) myHops = it->second.hops + 1;
 					++it;
 				}
-				for (map<int,int>::iterator h = lastHeard.begin(); h != lastHeard.end(); ++h)
-					if (h->first != 0 && h->second + failPeriods < lastSeq && reported.insert(h->first).second) lost.push_back(h->first);
+				for (map<int,double>::iterator h = lastHeard.begin(); h != lastHeard.end(); ++h)
+					if (h->first != 0 && simTime().dbl() - h->second > failPeriods * helloInterval && rel[h->first] >= 0.8 && reported.insert(h->first).second) lost.push_back(h->first);
 				sendHello(lastSeq);
 				if (irawp && linkFail)
 					for (size_t i = 0; i < lost.size(); i++)

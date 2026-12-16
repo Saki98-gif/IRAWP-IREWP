@@ -23,7 +23,7 @@ index 0c3b2d3..852153d 100644
  	double startupDelay = default (0);	// delay in seconds before the app stars producing packets
  
 diff --git a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc
-index f11363b..532aee9 100644
+index f11363b..eed7b77 100644
 --- a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc
 +++ b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc
 @@ -35,6 +35,7 @@ void BaselineBANMac::startup() {
@@ -120,7 +120,7 @@ index f11363b..532aee9 100644
  				if (packetToBeSent) packetToBeSent->setSource(unconnectedNID);
  				trace() << "Choosing NEW unconnectedNID = " << unconnectedNID;
  				return false;
-@@ -1219,3 +1249,23 @@ int Neighborhood::getRelay(int address) {
+@@ -1219,3 +1249,25 @@ int Neighborhood::getRelay(int address) {
  		// not developed
  	}
  }
@@ -133,6 +133,8 @@ index f11363b..532aee9 100644
 +	waitingForACK = false; futureAttemptToTX = false; attemptingToTX = false;
 +	currentPacketTransmissions = 0; currentPacketCSFails = 0; backoffCounter = 0;
 +	isHub = true; connectedHID = 0; connectedNID = 0;
++	// les nouveaux numeros de sequence doivent depasser ceux de l'ancien hub (source 0), sinon les noeuds rejettent nos trames comme doublons
++	if (pktHistory.size() > 0 && pktHistory[0] + 500 > currentSequenceNumber) currentSequenceNumber = pktHistory[0] + 500;
 +	currentFreeConnectedNID = 1;
 +	allocationSlotLength = (double) par("allocationSlotLength")/1000.0;
 +	beaconPeriodLength = par("beaconPeriodLength");

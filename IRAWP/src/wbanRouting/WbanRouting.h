@@ -35,7 +35,9 @@ class WbanRouting : public VirtualRouting {
 	bool syncLowPower;
 	int syncBatch, batchBytes, batchCnt; string batchIds;
 	void flushSync();
-	map<int,int> lastHeard; int failPeriods;
+	map<int,double> lastHeard;	// instant du dernier Hello entendu de chaque voisin
+	map<int, double> rel;	// fiabilite de reception des Hello de chaque voisin (0..1)
+	int failPeriods;
 	set<int> reported;		// voisins deja signales en panne
 	int rank(WbanPacket *p);
 	void enqueue(WbanPacket *p);

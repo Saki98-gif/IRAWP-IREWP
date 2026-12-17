@@ -1,5 +1,5 @@
 # 4 access points (ids 0-3) + N WBANs placed at random in 30 x 30 m. Both protocols may use any AP.
-import random
+import random, os
 def ini(proto, n, rep):
     rng = random.Random(1000 * n + rep)
     aps = [(7.5, 7.5), (22.5, 7.5), (7.5, 22.5), (22.5, 22.5)]
@@ -39,4 +39,7 @@ SN.node[*].Communication.Routing.netBufferSize = 64
         if i >= 4:
             ap = min(range(4), key=lambda a: (aps[a][0] - x) ** 2 + (aps[a][1] - y) ** 2)
             s += f'SN.node[{i}].Application.sinkAddress = "0"\n'
+            if os.environ.get("HET") == "1":      # heterogeneous WBANs: weak batteries (1 in 4) and hot WBANs (1 in 4)
+                if i % 4 == 0: s += f"SN.node[{i}].ResourceManager.initialEnergy = {0.3 * 18720}\n"
+                if i % 4 == 1: s += f"SN.node[{i}].TemperatureManager.SAR = {float(os.environ.get('HOTSAR', 20)) * 0.8402}\n"
     return s

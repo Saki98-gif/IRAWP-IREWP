@@ -22,6 +22,7 @@ void IrewpRouting::startup() {
 }
 
 void IrewpRouting::finish() {
+    if (!isAccessPoint()) printf("EV,ST,%d,%.8f,%.5f\n", self, temperature(), resMgrModule->getRemainingEnergy() / e0);
     for (list<IrData>::iterator i = fa.begin(); i != fa.end(); ++i) cancelAndDelete(i->pkt);
     fa.clear();
     VirtualRouting::finish();

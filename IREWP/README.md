@@ -36,6 +36,12 @@ The variants switch off, in turn: the cost function, the temperature term, the a
 retransmission, the route discovery and the acknowledgement of best-effort messages (see parameters `useCost`, `w`/`tempMax`,
 `priority`, `retryOther`, `discovery`, `ackBestEffort` of `IrewpRouting.ned`). Our results are in `Simulations/inter/ablation/`.
 
+## Heterogeneous WBANs (effect of the cost function)
+    cd BNS-Framework/Castalia/Simulations/inter
+    PROTOS=irewp,irewp_nocost,irewp_nothermal,aodv python3 het.py 60 10 500
+One WBAN in four has a weak battery (30 % of the initial energy), one in four is hot (SAR x20). The script reports the share of relayed
+hops carried by weak and hot WBANs and the number of hot WBANs at the temperature limit. Our results: `Simulations/inter/ablation/het_N60_seed500.csv`.
+
 ## Reproduce the intra-WBAN results
     cd BNS-Framework/Castalia/Simulations/intra
     python3 run.py

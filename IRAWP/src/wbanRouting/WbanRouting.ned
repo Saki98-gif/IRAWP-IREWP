@@ -28,6 +28,10 @@ simple WbanRouting like node.communication.routing.iRouting
 	bool syncLowPower = default(false);	// copie vers le sink secondaire a faible puissance
 	int syncBatch = default(3);		// nombre de paquets copies dans une meme trame
 	bool linkFail = default(true);
+	// variantes pour l'etude d'ablation (comportement normal par defaut)
+	bool noReplica = default(false);		// la replique ne prend jamais le relais
+	bool thermalAware = default(true);		// false : la temperature est ignoree (routage et alerte niveau 0)
+	bool priorities = default(true);		// false : file FIFO, pas de priorites
 	double overheatAt = default(-1);	// s : surchauffe forcee (test de l'alerte de niveau 0)
 
  gates:

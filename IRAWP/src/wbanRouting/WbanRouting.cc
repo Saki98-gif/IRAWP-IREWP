@@ -22,6 +22,7 @@ void WbanRouting::startup() {
 	isSink = self == 0; lastSinkHello = 0;
 	secondary = irawp && (bool)par("secondarySink");
 	replicaOf = irawp ? (int)par("replicaOf") : -1;
+	noReplica = par("noReplica"); thermalAware = par("thermalAware"); priorities = par("priorities");
 	overheatAt = par("overheatAt"); inactive = false; faultCount = 0; failCount = 0; ackRelay = par("ackRelay"); syncCopy = par("syncCopy"); linkFail = par("linkFail"); syncBatch = par("syncBatch"); syncLowPower = par("syncLowPower"); batchBytes = 0; batchCnt = 0; batchIds = "";
 	setTimer(T_DEFER, 1.0); failPeriods = 10;
 	declareOutput("Wban");
@@ -31,6 +32,7 @@ void WbanRouting::startup() {
 }
 
 double WbanRouting::temperature() {
+	if (!thermalAware) return 37.0;
 	if (overheatAt >= 0 && simTime() >= overheatAt) return 38.0;
 	double t = tempMgrModule->getSensorTemperature();
 	return t > 0 ? t : 37.0;
@@ -95,6 +97,7 @@ void WbanRouting::send(WbanPacket *p, int target) {
 
 /* Priorite : alerte critique et ACK > alerte non critique > alerte systeme > best effort */
 int WbanRouting::rank(WbanPacket *p) {
+	if (!priorities) return 0;
 	if (p->getType() == W_ACK || p->getLevel() == 2) return 3;
 	if (p->getType() == W_FAULT || p->getType() == W_FAIL) return 1;
 	return p->getType() == W_DATA && p->getLevel() == 1 ? 2 : 0;
@@ -205,7 +208,7 @@ void WbanRouting::fromApplicationLayer(cPacket *pkt, const char *destination) {
 	int id = dataCount++;
 	if (inactive) { delete p; return; }
 	// meme numerotation que le capteur primaire : la replique avance meme quand elle est inactive
-	if (replicaOf >= 0 && !(lastSeq > 5 && !table.count(replicaOf))) { delete p; return; }
+	if (replicaOf >= 0 && (noReplica || !(lastSeq > 5 && !table.count(replicaOf)))) { delete p; return; }
 	int level = 0;
 	if (alertEvery > 0 && id % alertEvery == alertEvery - 1) level = criticalSensor ? 2 : 1;
 	p->setType(W_DATA); p->setLevel(level); p->setOrigin(self); p->setDataId(id); p->setPath("");

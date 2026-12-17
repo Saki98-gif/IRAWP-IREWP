@@ -31,7 +31,7 @@ class WbanRouting : public VirtualRouting {
 	map<long, int> pred;			// expediteur de chaque paquet relaye (retour)
 	set< pair<long, int> > relayed, ackRelayed;
 	int failCount;
-	bool ackRelay, syncCopy, linkFail;
+	bool ackRelay, syncCopy, linkFail, noReplica, thermalAware, priorities;
 	bool syncLowPower;
 	int syncBatch, batchBytes, batchCnt; string batchIds;
 	void flushSync();

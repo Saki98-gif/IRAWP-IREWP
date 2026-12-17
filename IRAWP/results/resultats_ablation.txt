@@ -1,0 +1,30 @@
+B complet     livre=0.824±0.005 | apres_panne=0.828±0.007 | alertes=0.990±0.000 | med=21.067±0.282 | p95=50.921±0.113 | energie_J=1.212±0.000 | mT=0.640±0.001 | mTmax=4.976±0.013 | mTcap=0.442±0.006
+B noreplica   livre=0.754±0.006 | apres_panne=0.689±0.007 | alertes=0.490±0.000 | med=20.988±0.270 | p95=50.736±0.133 | energie_J=1.212±0.000 | mT=0.587±0.001 | mTmax=4.756±0.010 | mTcap=0.418±0.006
+B nosecondary livre=0.824±0.005 | apres_panne=0.828±0.007 | alertes=0.990±0.000 | med=21.067±0.282 | p95=50.921±0.113 | energie_J=1.212±0.000 | mT=0.640±0.001 | mTmax=4.976±0.013 | mTcap=0.442±0.006
+B nothermal   livre=0.824±0.005 | apres_panne=0.828±0.007 | alertes=0.990±0.000 | med=21.067±0.282 | p95=50.921±0.113 | energie_J=1.212±0.000 | mT=0.640±0.001 | mTmax=4.976±0.013 | mTcap=0.442±0.006
+B nopriority  livre=0.830±0.005 | apres_panne=0.835±0.005 | alertes=0.990±0.000 | med=21.493±0.279 | p95=51.090±0.213 | energie_J=1.212±0.000 | mT=0.640±0.002 | mTmax=4.977±0.009 | mTcap=0.441±0.005
+C complet     livre=0.835±0.007 | apres_panne=0.838±0.007 | alertes=1.000±0.000 | med=21.588±0.347 | p95=51.137±0.162 | energie_J=1.201±0.000 | mT=0.447±0.002 | mTmax=2.702±0.008 | mTcap=0.403±0.006
+C noreplica   livre=0.836±0.007 | apres_panne=0.839±0.008 | alertes=1.000±0.000 | med=21.591±0.340 | p95=51.149±0.142 | energie_J=1.201±0.000 | mT=0.447±0.002 | mTmax=2.704±0.009 | mTcap=0.403±0.006
+C nosecondary livre=0.414±0.004 | apres_panne=0.000±0.000 | alertes=0.490±0.000 | med=21.442±0.364 | p95=50.982±0.159 | energie_J=1.378±0.000 | mT=0.136±0.001 | mTmax=0.190±0.003 | mTcap=0.190±0.003
+C nothermal   livre=0.835±0.007 | apres_panne=0.838±0.007 | alertes=1.000±0.000 | med=21.594±0.344 | p95=51.147±0.152 | energie_J=1.201±0.000 | mT=0.447±0.002 | mTmax=2.703±0.008 | mTcap=0.403±0.006
+C nopriority  livre=0.835±0.005 | apres_panne=0.839±0.006 | alertes=1.000±0.000 | med=21.562±0.272 | p95=51.136±0.145 | energie_J=1.201±0.000 | mT=0.447±0.002 | mTmax=2.707±0.008 | mTcap=0.401±0.006
+E complet     livre=0.903±0.004 | apres_panne=0.908±0.008 | alertes=0.990±0.000 | med=20.260±0.241 | p95=49.565±0.102 | energie_J=1.223±0.000 | mT=0.728±0.001 | mTmax=4.445±0.011 | mTcap=0.393±0.003
+E noreplica   livre=0.842±0.004 | apres_panne=0.785±0.006 | alertes=0.490±0.000 | med=20.265±0.239 | p95=49.498±0.107 | energie_J=1.223±0.000 | mT=0.684±0.001 | mTmax=4.304±0.012 | mTcap=0.369±0.002
+E nosecondary livre=0.903±0.004 | apres_panne=0.908±0.008 | alertes=0.990±0.000 | med=20.260±0.241 | p95=49.565±0.102 | energie_J=1.223±0.000 | mT=0.728±0.001 | mTmax=4.445±0.011 | mTcap=0.393±0.003
+E nothermal   livre=0.903±0.004 | apres_panne=0.908±0.008 | alertes=0.990±0.000 | med=20.260±0.241 | p95=49.565±0.102 | energie_J=1.223±0.000 | mT=0.728±0.001 | mTmax=4.445±0.011 | mTcap=0.393±0.003
+E nopriority  livre=0.914±0.004 | apres_panne=0.919±0.004 | alertes=0.990±0.000 | med=20.598±0.284 | p95=49.648±0.093 | energie_J=1.223±0.000 | mT=0.728±0.001 | mTmax=4.443±0.010 | mTcap=0.393±0.003
+F complet     livre=0.911±0.005 | apres_panne=0.907±0.006 | alertes=1.000±0.000 | med=20.672±0.259 | p95=49.867±0.218 | energie_J=1.206±0.000 | mT=0.504±0.002 | mTmax=2.419±0.008 | mTcap=0.355±0.004
+F noreplica   livre=0.910±0.005 | apres_panne=0.906±0.006 | alertes=1.000±0.000 | med=20.666±0.255 | p95=49.866±0.213 | energie_J=1.206±0.000 | mT=0.504±0.002 | mTmax=2.418±0.007 | mTcap=0.354±0.004
+F nosecondary livre=0.455±0.003 | apres_panne=0.000±0.000 | alertes=0.490±0.000 | med=20.529±0.330 | p95=49.664±0.256 | energie_J=1.377±0.000 | mT=0.130±0.001 | mTmax=0.168±0.002 | mTcap=0.168±0.002
+F nothermal   livre=0.911±0.005 | apres_panne=0.908±0.006 | alertes=1.000±0.000 | med=20.662±0.268 | p95=49.855±0.214 | energie_J=1.206±0.000 | mT=0.504±0.001 | mTmax=2.419±0.008 | mTcap=0.355±0.004
+F nopriority  livre=0.911±0.003 | apres_panne=0.907±0.004 | alertes=1.000±0.000 | med=20.725±0.216 | p95=49.868±0.126 | energie_J=1.206±0.000 | mT=0.504±0.002 | mTmax=2.416±0.006 | mTcap=0.354±0.002
+G complet     livre=0.918±0.005 | apres_panne=0.921±0.006 | alertes=1.000±0.000 | med=20.458±0.210 | p95=49.628±0.121 | energie_J=1.219±0.000 | mT=0.640±0.002 | mTmax=4.365±0.010 | mTcap=0.354±0.004
+G nothermal   livre=0.917±0.004 | apres_panne=0.919±0.007 | alertes=1.000±0.000 | med=20.522±0.248 | p95=49.700±0.130 | energie_J=1.219±0.000 | mT=0.645±0.002 | mTmax=4.364±0.011 | mTcap=0.355±0.003
+B complet delai alertes med/p95 ms, n_runs_L0: [24.2, 57.0, 0]
+B nopriority delai alertes med/p95 ms, n_runs_L0: [27.1, 63.3, 0]
+E complet delai alertes med/p95 ms, n_runs_L0: [22.1, 53.4, 0]
+E nopriority delai alertes med/p95 ms, n_runs_L0: [20.7, 50.9, 0]
+complet(G) alertes G (24.30201548352784, 248.57202804000167, 10)
+nothermal(G) alertes G (24.793993399001124, 250.5436337979745, 0)
+pannes_irawp_G runs avec alerte niveau 0 recue: 10 /10
+abl_nothermal_G runs avec alerte niveau 0 recue: 0 /10

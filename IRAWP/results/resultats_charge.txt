@@ -1,0 +1,12 @@
+ 5/s prio   livre_alertes=1.000±0.000 | livre_BE=0.922±0.005 | med_alertes=28.262±3.967 | p95_alertes=368.922±144.759 | med_BE=21.026±0.504 | p95_BE=49.338±0.604
+ 5/s noprio livre_alertes=1.000±0.000 | livre_BE=0.922±0.005 | med_alertes=28.262±3.967 | p95_alertes=368.922±144.759 | med_BE=21.026±0.504 | p95_BE=49.338±0.604
+10/s prio   livre_alertes=1.000±0.000 | livre_BE=0.922±0.005 | med_alertes=25.070±2.969 | p95_alertes=297.163±95.693 | med_BE=20.774±0.253 | p95_BE=49.360±0.144
+10/s noprio livre_alertes=1.000±0.000 | livre_BE=0.922±0.005 | med_alertes=25.070±2.969 | p95_alertes=297.163±95.693 | med_BE=20.774±0.253 | p95_BE=49.360±0.144
+20/s prio   livre_alertes=1.000±0.000 | livre_BE=0.895±0.003 | med_alertes=28.104±1.934 | p95_alertes=384.772±33.303 | med_BE=22.441±0.178 | p95_BE=51.669±0.175
+20/s noprio livre_alertes=1.000±0.000 | livre_BE=0.894±0.003 | med_alertes=27.751±1.906 | p95_alertes=379.076±38.959 | med_BE=22.593±0.156 | p95_BE=51.735±0.238
+50/s prio   livre_alertes=0.843±0.028 | livre_BE=0.580±0.016 | med_alertes=47.810±3.356 | p95_alertes=6049.141±5347.651 | med_BE=1109.670±38.891 | p95_BE=1613.377±63.323
+50/s noprio livre_alertes=0.761±0.077 | livre_BE=0.646±0.025 | med_alertes=1345.011±88.390 | p95_alertes=3958.167±3596.516 | med_BE=1142.613±66.501 | p95_BE=1617.125±146.211
+100/s prio   livre_alertes=0.343±0.073 | livre_BE=0.256±0.027 | med_alertes=51.416±2.379 | p95_alertes=954.554±270.284 | med_BE=1303.641±72.203 | p95_BE=1793.555±82.458
+100/s noprio livre_alertes=0.324±0.044 | livre_BE=0.302±0.008 | med_alertes=1471.717±159.381 | p95_alertes=3745.245±2548.422 | med_BE=1338.282±33.831 | p95_BE=1783.523±51.513
+200/s prio   livre_alertes=0.163±0.021 | livre_BE=0.124±0.004 | med_alertes=55.691±2.527 | p95_alertes=999.211±235.325 | med_BE=1409.245±63.658 | p95_BE=1857.871±61.041
+200/s noprio livre_alertes=0.152±0.015 | livre_BE=0.141±0.007 | med_alertes=1652.804±176.465 | p95_alertes=2432.136±438.036 | med_BE=1421.326±59.628 | p95_BE=1903.474±92.269

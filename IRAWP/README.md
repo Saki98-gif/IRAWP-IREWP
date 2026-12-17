@@ -12,9 +12,9 @@ et teste l'alerte de niveau 0 (scénario G).
 |---|---|
 | `src/wbanRouting/` | Module de routage écrit pour l'étude : IRAWP et HEALTH (`WbanRouting.cc/.h/.ned`, paquet `WbanRoutingPacket.msg`). LATOR est celui fourni par BNS. |
 | `patches/bns.patch` | Modifications apportées aux fichiers de BNS (voir plus bas). |
-| `simulations/` | Les 19 configurations : `pannes_<lator\|health\|irawp>_<A..F>` et `pannes_irawp_G` (`omnetpp.ini`, `pathLossMap.txt`, `meta.json`). |
+| `simulations/` | Les configurations : `pannes_<lator\|health\|irawp>_<A..F>`, `pannes_irawp_G` les 17 variantes d'ablation `abl_<variante>_<scénario>` et les 12 dossiers de charge `charge_<prio|noprio>_<débit>` (`omnetpp.ini`, `pathLossMap.txt`, `meta.json`). |
 | `scripts/` | Installation, génération des scénarios, lancement, calcul des métriques. |
-| `results/` | `resultats_pannes.txt` : résultats de l'article (10 répétitions, moyenne ± IC 95 %) ; `mesures/` : énergie et température de chaque répétition. |
+| `results/` | `resultats_pannes.txt` : résultats de l'article (10 répétitions, moyenne ± IC 95 %) ; `resultats_ablation.txt` : étude d'ablation ; `resultats_charge.txt` : effet des priorités sous charge croissante ; `mesures/` : énergie et température de chaque répétition. |
 
 ## Reproduire
 Testé sous Ubuntu 24.04 (Docker possible sur Mac). Prérequis : `g++ make bison flex git perl python3`.
@@ -28,6 +28,25 @@ Scénario G (alerte de niveau 0) : `SCEN=G bash scripts/lancer.sh <Castalia> ira
 Les traces (`Castalia-Trace.txt`, ~24 Mo par simulation) ne sont pas versionnées ; elles sont recréées à l'exécution.
 `scripts/generer_scenarios.py` régénère le dossier `simulations/` ; `scripts/ajuster_affaiblissement.py` donne l'ajustement
 PL(d) = 60,0 + 19,1·log10(d) dB utilisé pour le canal.
+
+**Étude d'ablation** (IRAWP complet contre une variante où un seul mécanisme est désactivé ; scénarios B, C, E, F, et G pour le thermique) :
+
+    python3 scripts/generer_ablation.py <Castalia>     # crée simulations/abl_* à partir de pannes_irawp_*
+    bash scripts/lancer_ablation.sh <Castalia>         # 17 dossiers x 10 répétitions, environ 1 h
+    python3 scripts/comparer_ablation.py <Castalia> BCEFG
+    python3 scripts/ablation_complements.py <Castalia> # délai des alertes, alerte de niveau 0 (G)
+
+**Priorités sous charge croissante** (IRAWP, architecture 2, sans panne ; 5 à 20 paquets/s : 105 s, 10 répétitions ; 50 à 200 paquets/s : 35 s, 5 répétitions ; `noprio` = `priorities=false`) :
+
+    python3 scripts/generer_charge.py <Castalia>
+    # lancer chaque dossier charge_* comme les autres scénarios (lancer.sh), puis :
+    python3 scripts/comparer_charge.py <Castalia> [débits]
+
+Résultat : jusqu'à 20 paquets/s aucun effet mesurable (les files ne se remplissent pas) ; de 50 à 200 paquets/s (réseau saturé) le délai médian des alertes reste d'environ 50 ms avec priorités contre 1,3 à 1,7 s sans, au prix d'une livraison plus faible des données ordinaires (≈ 6 points à 50 paquets/s). Ces débits sont très supérieurs à la charge réaliste (2 paquets/s) : l'expérience démontre le mécanisme, pas un gain en usage normal.
+
+
+Variantes (paramètres de `WbanRouting`) : `noReplica` (la réplique ne prend jamais le relais), `secondarySink=false` avec `overhear=false` (pas de sink secondaire),
+`thermalAware=false` (la température est ignorée par le routage et par l'alerte de niveau 0), `priorities=false` (files FIFO, réseau et MAC).
 
 Métriques (`scripts/comparer.py`) : `livre` = mesures reçues / attendues sur toute la durée (la réplique compte pour son capteur) ;
 `apres_panne` idem après t = 250 s ; `alertes` = alertes reçues ; `med`, `p95` = délai médian / 95e centile (ms) ;

@@ -21,6 +21,9 @@ SN.node[*].Application.period = 1.0
 SN.node[*].Application.alertEvery = 4
 """
     if proto.startswith("irewp"):
+        ABL = {"irewp_nocost": ["useCost = false"], "irewp_nothermal": ["w = 0", "tempMax = 1000"], "irewp_noprio": ["priority = false"],
+               "irewp_noalt": ["retryOther = false"], "irewp_nodisc": ["discovery = false"], "irewp_noack": ["ackBestEffort = false"]}
+        for p_ in ABL.get(proto, []): s += "SN.node[*].Communication.Routing." + p_ + "\n"
         if proto == "irewp_eq": s += "SN.node[*].Communication.Routing.alertPower = -12\n"
         s += 'SN.node[*].Communication.RoutingProtocolName = "node.communication.routing.irewpRouting.IrewpRouting"\n'
     else:

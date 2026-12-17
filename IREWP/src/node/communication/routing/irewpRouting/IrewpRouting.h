@@ -28,7 +28,7 @@ class IrewpRouting: public VirtualRouting {
     double temperature() { return tempMgrModule->getSensorTemperature(); }
     int connectedAP();
     double ackTimeout;
-    bool boostFirst;
+    bool boostFirst, useCost, priority, retryOther, discovery;
     double rreqWait;              // route discovery back-off
     bool ackBE, adaptive, changed;
     int stable;

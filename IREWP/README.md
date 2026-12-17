@@ -29,6 +29,13 @@ Linux (tested on Ubuntu 24.04), Python 3, matplotlib (figures), and:
     PROTOS=aodv,irewp,irewp_eq python3 fail.py 60 10 500
     python3 figures.py
 
+## Ablation study of IREWP
+    cd BNS-Framework/Castalia/Simulations/inter
+    PROTOS=irewp,irewp_nocost,irewp_nothermal,irewp_noprio,irewp_noalt,irewp_nodisc,irewp_noack python3 fail.py 60 10 500
+The variants switch off, in turn: the cost function, the temperature term, the alert priority, the choice of another neighbour at
+retransmission, the route discovery and the acknowledgement of best-effort messages (see parameters `useCost`, `w`/`tempMax`,
+`priority`, `retryOther`, `discovery`, `ackBestEffort` of `IrewpRouting.ned`). Our results are in `Simulations/inter/ablation/`.
+
 ## Reproduce the intra-WBAN results
     cd BNS-Framework/Castalia/Simulations/intra
     python3 run.py

@@ -14,7 +14,7 @@ void IrewpRouting::startup() {
     tRef = par("tempRef"); tMax = par("tempMax"); e0 = par("initialEnergy");
     pNormal = par("normalPower"); pAlert = par("alertPower");
     ackBE = par("ackBestEffort"); adaptive = par("adaptiveHello"); changed = false; stable = 0; curPeriod = helloPeriod;
-    ackTimeout = par("ackTimeout"); boostFirst = par("boostFirstTry");
+    ackTimeout = par("ackTimeout"); boostFirst = par("boostFirstTry"); useCost = par("useCost"); priority = par("priority"); retryOther = par("retryOther"); discovery = par("discovery");
     rreqWait = 0.5;
     pid = 0; rreqId = 0; nextHop = -1; lastRreq = -1;
     setTimer(IT_HELLO, uniform(0, helloPeriod));
@@ -38,7 +38,7 @@ void IrewpRouting::tx(IrewpPacket *p, int target, bool boosted) {
     static const char *names[] = {"", "HELLO", "DATA", "RREQ", "RREP", "RERR", "ACK"};
     p->setName(names[p->getType()]);
     p->setTarget(target);
-    if (boosted) {                   // increased transmission radius, restored after sending
+    if (boosted && priority) {       // increased transmission radius, restored after sending
         toMacLayer(createRadioCommand(SET_TX_OUTPUT, pAlert));
         setTimer(IT_POWER, 0.02);
     }
@@ -59,7 +59,7 @@ int IrewpRouting::bestNeighbor(const string &path) {
         IrNeighbor &n = i->second;
         if (excluded.count(i->first) || path.find(tag(i->first)) != string::npos) continue;
         if (n.temp >= tMax || n.energy <= 0) continue;
-        double c = 1.0 / n.energy + w * (n.temp - tRef) / (tMax - tRef);
+        double c = useCost ? 1.0 / n.energy + w * (n.temp - tRef) / (tMax - tRef) : 0;
         if (c < cmin) { cmin = c; best = i->first; }
     }
     return best;
@@ -89,7 +89,7 @@ int IrewpRouting::routeNext(const string &path) {
         IrNeighbor &n = i->second;
         if (!fresh(n) || path.find(tag(i->first)) != string::npos) continue;
         if (!n.isAP && (n.temp >= tMax || n.energy <= 0)) continue;
-        double c = n.isAP ? 0 : 1.0 / n.energy + w * (n.temp - tRef) / (tMax - tRef);
+        double c = (n.isAP || !useCost) ? 0 : 1.0 / n.energy + w * (n.temp - tRef) / (tMax - tRef);
         if (n.hops < hmin || (n.hops == hmin && c < cmin)) { hmin = n.hops; cmin = c; best = i->first; }
     }
     return best;
@@ -97,7 +97,7 @@ int IrewpRouting::routeNext(const string &path) {
 
 // route discovery: unicast to the lowest-cost neighbour (best effort), broadcast (alert)
 void IrewpRouting::discover(bool alert) {
-    if (lastRreq >= 0 && simTime().dbl() - lastRreq < rreqWait) return;
+    if (!discovery || (lastRreq >= 0 && simTime().dbl() - lastRreq < rreqWait)) return;
     IrewpPacket *q = make(IR_RREQ);
     q->setAlert(alert); q->setPath(tag(self).c_str()); q->setPid(++rreqId);
     int target = -1;
@@ -112,7 +112,7 @@ void IrewpRouting::discover(bool alert) {
 
 void IrewpRouting::forward(IrData &d) {
     int next = -1;
-    if (d.via >= 0) next = routeNext(string(d.pkt->getPath()) + tag(d.via));   // retry: try another neighbour first
+    if (d.via >= 0 && retryOther) next = routeNext(string(d.pkt->getPath()) + tag(d.via));   // retry: try another neighbour first
     if (next < 0) next = routeNext(d.pkt->getPath());
     if (next < 0) next = nextHop;                         // route obtained by RREQ / RREP
     if (next < 0) { discover(d.pkt->getAlert()); return; }
@@ -134,7 +134,7 @@ void IrewpRouting::flush() {
 void IrewpRouting::enqueue(IrewpPacket *p) {
     IrData d = { p, 0, 0, -1, simTime().dbl() };
     list<IrData>::iterator pos = fa.end();
-    if (p->getAlert()) { pos = fa.begin(); while (pos != fa.end() && pos->pkt->getAlert()) ++pos; }
+    if (p->getAlert() && priority) { pos = fa.begin(); while (pos != fa.end() && pos->pkt->getAlert()) ++pos; }
     fa.insert(pos, d);
     if ((int)fa.size() > netBufferSize) { delete fa.back().pkt; fa.pop_back(); }
     flush();
@@ -263,7 +263,7 @@ void IrewpRouting::timerFiredCallback(int index) {
                     changed = true;
                     if (nextHop == i->via) nextHop = -1;
                 }
-                if (i->tries >= (i->pkt->getAlert() ? 8 : 3)) { delete i->pkt; i = fa.erase(i); continue; }
+                if (i->tries >= (i->pkt->getAlert() && priority ? 8 : 3)) { delete i->pkt; i = fa.erase(i); continue; }
                 forward(*i);
             } else if (i->tries == 0) forward(*i);
             if (!ackBE && !i->pkt->getAlert() && i->tries > 0) { delete i->pkt; i = fa.erase(i); continue; }

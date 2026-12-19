@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Scenarios A-F de l'article (tableau 1) sur ses deux architectures, pour lator, health, irawp.
+"""Scenarios A-F et H de l'article (tableau 1) sur ses deux architectures, pour lator, health, irawp.
 Usage : python3 generer_scenarios.py <dossier Castalia>"""
 import math, sys, os, json
 castalia = sys.argv[1]
@@ -11,7 +11,9 @@ ARCH1 = ['P','S']+[str(i) for i in range(1,12)]+['2s','11s','12','13']
 ARCH2 = ['P','S','2','3','5','6','7','10','11','2s','11s']
 # scenario : (architecture, noeuds en panne, noeuds envoyant des alertes)  -- tableau 1
 SCEN = {'A':(ARCH1,[],['11','2']), 'B':(ARCH1,['2','11'],['2']), 'C':(ARCH1,['P'],['5']),
-        'D':(ARCH2,[],['7']), 'E':(ARCH2,['11'],['11']), 'F':(ARCH2,['P'],['6'])}
+        'D':(ARCH2,[],['7']), 'E':(ARCH2,['11'],['11']), 'F':(ARCH2,['P'],['6']),
+        # H : panne du sink principal en Arch1 avec alertes de niveau 2 (capteurs critiques 11 et 2, comme en A)
+        'H':(ARCH1,['P'],['11','2'])}
 # HYPOTHESES (absentes de l'article)
 DEBIT, DUREE, T_PANNE, UN_SUR = 2, 505, 250, 10
 CRITIQUES, REPLIQUES = {'2','11'}, {'2s':'2','11s':'11'}
@@ -82,7 +84,7 @@ with open(os.path.join(g,'omnetpp.ini'),'a') as f:
 
 # Trace de routage (necessaire a comparer.py) pour HEALTH et IRAWP ; IRAWP : le sink secondaire (noeud 1)
 # ecoute les donnees envoyees au sink principal
-for x in 'ABCDEFG':
+for x in 'ABCDEFGH':
     for p in ('health','irawp'):
         ini = os.path.join(castalia,'Simulations',f'pannes_{p}_{x}','omnetpp.ini')
         if not os.path.exists(ini): continue

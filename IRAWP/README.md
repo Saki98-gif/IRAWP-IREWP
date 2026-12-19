@@ -1,106 +1,92 @@
-# Fault-Tolerant Routing for WBANs: IRAWP, HEALTH, and LATOR (OMNeT++ 4.6 / BNS-Framework)
+# Routage tolérant aux pannes pour WBAN : IRAWP, HEALTH, LATOR (OMNeT++ 4.6 / BNS-Framework)
 
-Simulation code accompanying the paper on IRAWP, a fault-tolerant intra-WBAN routing protocol.
+Code de simulation accompagnant l'article sur IRAWP (protocole de routage intra-WBAN tolérant aux pannes).
+Il compare trois protocoles sur deux architectures de WBAN, avec ou sans panne (scénarios A à F et H du tableau 1 de l'article)
+et teste l'alerte de niveau 0 (scénario G).
 
-The code compares three protocols across two WBAN architectures, with and without failures (scenarios A–F in Table 1 of the paper), and evaluates Level-0 alerts (scenario G).
+> Ce dépôt est un **complément** de [BNS-Framework](https://github.com/midiacom/BNS-Framework) (basé sur Castalia) :
+> le code de BNS n'est pas recopié ici, il est téléchargé puis modifié par `patches/bns.patch`.
 
-> This repository is a **complementary extension** of [BNS-Framework](https://github.com/midiacom/BNS-Framework) (based on Castalia):
-> the BNS source code is not duplicated here. It is downloaded and modified using `patches/bns.patch`.
-
-## Contents
-
-| Directory | Description |
+## Contenu
+| Dossier | Rôle |
 |---|---|
-| `src/wbanRouting/` | Routing module developed for this study: IRAWP and HEALTH (`WbanRouting.cc/.h/.ned`, `WbanRoutingPacket.msg`). LATOR is provided by BNS. |
-| `patches/bns.patch` | Modifications applied to BNS files (see below). |
-| `simulations/` | Configurations: `pannes_<lator\|health\|irawp>_<A..F>`, `pannes_irawp_G`, the 17 ablation variants `abl_<variant>_<scenario>`, and the 12 traffic-load directories `charge_<prio\|noprio>_<rate>` (`omnetpp.ini`, `pathLossMap.txt`, `meta.json`). |
-| `scripts/` | Installation, scenario generation, simulation execution, and metric calculation. |
-| `results/` | `resultats_pannes.txt`: paper results (10 repetitions, mean ± 95% CI); `resultats_ablation.txt`: ablation study results; `resultats_charge.txt`: impact of priorities under increasing traffic load; `mesures/`: energy and temperature measurements for each repetition. |
+| `src/wbanRouting/` | Module de routage écrit pour l'étude : IRAWP et HEALTH (`WbanRouting.cc/.h/.ned`, paquet `WbanRoutingPacket.msg`). LATOR est celui fourni par BNS. |
+| `patches/bns.patch` | Modifications apportées aux fichiers de BNS (voir plus bas). |
+| `simulations/` | Les configurations : `pannes_<lator\|health\|irawp>_<A..F,H>`, `pannes_irawp_G` les 17 variantes d'ablation `abl_<variante>_<scénario>` et les 12 dossiers de charge `charge_<prio|noprio>_<débit>` (`omnetpp.ini`, `pathLossMap.txt`, `meta.json`). |
+| `scripts/` | Installation, génération des scénarios, lancement, calcul des métriques. |
+| `results/` | `resultats_pannes.txt` : résultats de l'article (10 répétitions, moyenne ± IC 95 %) ; `resultats_ablation.txt` : étude d'ablation ; `resultats_charge.txt` : effet des priorités sous charge croissante ; `mesures/` : énergie et température de chaque répétition. |
 
-## Reproducing the Results
+## Reproduire
+Testé sous Ubuntu 24.04 (Docker possible sur Mac). Prérequis : `g++ make bison flex git perl python3`.
 
-Tested on Ubuntu 24.04 (Docker can also be used on macOS). Prerequisites: `g++ make bison flex git perl python3`.
+    bash scripts/installer_bns.sh                      # OMNeT++ 4.6 + BNS dans ./wban  (long : compilation)
+    bash scripts/reproduire.sh $PWD/wban/BNS-Framework/Castalia
 
-```bash
-bash scripts/installer_bns.sh                      # OMNeT++ 4.6 + BNS in ./wban (long: compilation)
-bash scripts/reproduire.sh $PWD/wban/BNS-Framework/Castalia
-```
+Essai rapide (environ 1 min) : `N=1 SCEN="A D" PROTOS="irawp health" SCEN_CMP=AD bash scripts/reproduire.sh ...`
+Le test complet (3 protocoles × 6 scénarios × 10 répétitions) dure plusieurs heures.
+Scénario H (panne du sink, alertes de niveau 2) : `SCEN=H bash scripts/lancer.sh <Castalia> <protocole>`, résultats dans `results/resultats_pannes_H.txt`.
+Figures de livraison, d'alertes et de température (A à F et H) : `python3 scripts/tracer_figures.py results <dossier de sortie>` (matplotlib, police Inter).
+Scénario G (alerte de niveau 0) : `SCEN=G bash scripts/lancer.sh <Castalia> irawp`.
+Les traces (`Castalia-Trace.txt`, ~24 Mo par simulation) ne sont pas versionnées ; elles sont recréées à l'exécution.
+`scripts/generer_scenarios.py` régénère le dossier `simulations/` ; `scripts/ajuster_affaiblissement.py` donne l'ajustement
+PL(d) = 60,0 + 19,1·log10(d) dB utilisé pour le canal.
 
-Quick test (approximately 1 minute):
+**Étude d'ablation** (IRAWP complet contre une variante où un seul mécanisme est désactivé ; scénarios B, C, E, F, et G pour le thermique) :
 
-```bash
-N=1 SCEN="A D" PROTOS="irawp health" SCEN_CMP=AD bash scripts/reproduire.sh ...
-```
+    python3 scripts/generer_ablation.py <Castalia>     # crée simulations/abl_* à partir de pannes_irawp_*
+    bash scripts/lancer_ablation.sh <Castalia>         # 17 dossiers x 10 répétitions, environ 1 h
+    python3 scripts/comparer_ablation.py <Castalia> BCEFG
+    python3 scripts/ablation_complements.py <Castalia> # délai des alertes, alerte de niveau 0 (G)
 
-The complete experiment (3 protocols × 6 scenarios × 10 repetitions) takes several hours.
+**Priorités sous charge croissante** (IRAWP, architecture 2, sans panne ; 5 à 20 paquets/s : 105 s, 10 répétitions ; 50 à 200 paquets/s : 35 s, 5 répétitions ; `noprio` = `priorities=false`) :
 
-Scenario G (Level-0 alert):
+    python3 scripts/generer_charge.py <Castalia>
+    # lancer chaque dossier charge_* comme les autres scénarios (lancer.sh), puis :
+    python3 scripts/comparer_charge.py <Castalia> [débits]
 
-```bash
-SCEN=G bash scripts/lancer.sh <Castalia> irawp
-```
+Résultat : jusqu'à 20 paquets/s aucun effet mesurable (les files ne se remplissent pas) ; de 50 à 200 paquets/s (réseau saturé) le délai médian des alertes reste d'environ 50 ms avec priorités contre 1,3 à 1,7 s sans, au prix d'une livraison plus faible des données ordinaires (≈ 6 points à 50 paquets/s). Ces débits sont très supérieurs à la charge réaliste (2 paquets/s) : l'expérience démontre le mécanisme, pas un gain en usage normal.
 
-Simulation traces (`Castalia-Trace.txt`, approximately 24 MB per simulation) are not version-controlled; they are regenerated at runtime.
 
-`scripts/generer_scenarios.py` regenerates the `simulations/` directory. `scripts/ajuster_affaiblissement.py` provides the path-loss adjustment:
+Variantes (paramètres de `WbanRouting`) : `noReplica` (la réplique ne prend jamais le relais), `secondarySink=false` avec `overhear=false` (pas de sink secondaire),
+`thermalAware=false` (la température est ignorée par le routage et par l'alerte de niveau 0), `priorities=false` (files FIFO, réseau et MAC).
 
-`PL(d) = 60.0 + 19.1·log10(d) dB`
+Métriques (`scripts/comparer.py`) : `livre` = mesures reçues / attendues sur toute la durée (la réplique compte pour son capteur) ;
+`apres_panne` idem après t = 250 s ; `alertes` = alertes reçues ; `med`, `p95` = délai médian / 95e centile (ms) ;
+`energie_J` ; `mT`, `mTmax`, `mTcap` = échauffement moyen, maximal (sink inclus) et maximal des capteurs, en millièmes de degré.
 
-used for the channel.
+## Hypothèses (absentes de l'article, à lire avant d'interpréter les chiffres)
+- Positions des nœuds relevées sur la figure 2 de l'article ; **affaiblissement radio estimé**, pas mesuré.
+- 2 paquets/s par capteur, 505 s de simulation, panne à t = 250 s, 1 alerte tous les 10 paquets, capteurs critiques 2 et 11.
+- Nœuds statiques ; associés au sink avant la simulation (`preConnected`, la connexion MAC de BNS se bloque avec 16 capteurs).
+- Hello 1 s, attente d'ACK 0,2 s, 3 retransmissions. Puissance d'émission : capteurs et relais −20 dBm, sink −10 dBm.
+- Radio toujours allumée : l'énergie distingue peu les protocoles. Mobilité non simulée.
+- Seul IRAWP dispose du sink secondaire et des nœuds répliques.
 
-**Ablation study** (complete IRAWP versus a variant in which one mechanism is disabled at a time; scenarios B, C, E, F, and G for thermal mechanisms):
+## Ce qui est programmé dans IRAWP
+Hello et table de voisins ; règle de prochain saut (distance en sauts, température, énergie) ; alerte de niveau 0 (batterie < 50 % ou
+température > 37,00175 °C : alerte au sink, nœud inactif, réplique prend le relais), niveau 1 (plus court chemin évitant les nœuds chauds, sinon
+voisin le moins chaud), niveau 2 (inondation) ; ACK du sink relayé ; 3 retransmissions puis alerte gardée et renvoyée chaque seconde ;
+priorité des messages (réseau et file MAC) ; retour du paquet à l'expéditeur si bloqué ; signalement d'un voisin silencieux (10 périodes Hello, seulement si son lien était fiable auparavant) ;
+reprise par le sink secondaire quand plus aucun nouveau numéro de Hello du sink n'est vu (direct ou relayé) pendant 3 périodes ; copie des données au sink secondaire par **écoute** (paramètre MAC `overhear`).
 
-```bash
-python3 scripts/generer_ablation.py <Castalia>     # creates simulations/abl_* from pannes_irawp_*
-bash scripts/lancer_ablation.sh <Castalia>         # 17 directories × 10 repetitions, approximately 1 hour
-python3 scripts/comparer_ablation.py <Castalia> BCEFG
-python3 scripts/ablation_complements.py <Castalia> # alert delay and Level-0 alert (G)
-```
+## Limites connues
+- **L'actionneur n'est pas simulé** (hypothèse). Le retour à l'expéditeur ne se déclenche jamais dans les scénarios A–G.
+- Sans panne, IRAWP et HEALTH sont proches ; dans le scénario D (sans panne), les mesures de 9 répétitions sur 10 sont identiques.
+  IRAWP perd environ 1 point de livraison par rapport à HEALTH dans A.
+- Signalement de voisin en panne (`scripts/rapports_voisins.py`) : juste quand un nœud tombe (B, E) ; sans panne, 0,1 faux rapport par simulation en A et B, 0 en D et E.
+  Après une panne du sink (C, F), il reste environ 5 faux rapports par simulation (pertes de Hello autour de la reprise, cause non analysée en détail).
+  Dans G, les rapports concernent le capteur 11 volontairement surchauffé : ils sont corrects, même si le script les compte comme « faux » (il ne connaît que les pannes `failAt`).
+- Aucune reprise injustifiée du sink secondaire sur les 50 simulations sans panne du sink (A, B, D, E, G).
+- Le sink secondaire garde une copie de 84 à 92 % des paquets reçus par le sink principal avant la panne (`scripts/copie_sink_secondaire.py`) ;
+  les trames émises par un relais ne sont pas écoutées (plus nombreuses dans l'architecture 1).
+- Le protocole inter-WBAN (IREWP) n'est pas simulé ici. PERA n'est pas comparé.
 
-**Message priorities under increasing traffic load** (IRAWP, Architecture 2, no failures; 5–20 packets/s: 105 s, 10 repetitions; 50–200 packets/s: 35 s, 5 repetitions; `noprio` = `priorities=false`):
+## Modifications de BNS (`patches/bns.patch`)
+Limite de paquets (`ThroughputTest`) ; panne programmée (`ResourceManager.failAt`) ; mesures d'énergie et de température
+(`TemperatureManager`) ; MAC `BaselineBANMac` : reprise par le sink secondaire (les numéros de séquence du nouveau hub continuent ceux de l'ancien, sinon les nœuds rejettent ses trames comme doublons), association préalable, priorité dans la file d'émission,
+écoute, pas d'ACK sur les diffusions, identifiants MAC uniques ; correctif d'un plantage de LATOR (minuteur dans le passé).
+`installer_bns.sh` retire en outre les dossiers `agent` et `manager` d'Antidote, inutiles ici.
 
-```bash
-python3 scripts/generer_charge.py <Castalia>
-# Run each charge_* directory as for the other scenarios (lancer.sh), then:
-python3 scripts/comparer_charge.py <Castalia> [rates]
-```
-
-Result: up to 20 packets/s, no measurable effect is observed (the queues do not fill up). At 50–200 packets/s (saturated network), the median alert delay remains approximately 50 ms with priorities, compared with 1.3–1.7 s without priorities, at the cost of a lower delivery ratio for ordinary data (approximately 6 percentage points at 50 packets/s). These rates are far higher than the realistic load (2 packets/s): the experiment demonstrates the mechanism, not a performance gain under normal operating conditions.
-
-Variants ( `WbanRouting` parameters): `noReplica` (the replica never takes over), `secondarySink=false` with `overhear=false` (no secondary sink), `thermalAware=false` (temperature is ignored by routing and by Level-0 alerts), and `priorities=false` (FIFO queues at the network and MAC layers).
-
-Metrics (`scripts/comparer.py`): `livre` = received / expected measurements over the entire simulation (measurements delivered by the replica count for its sensor); `apres_panne` = same metric after t = 250 s; `alertes` = received alerts; `med`, `p95` = median / 95th-percentile delay (ms); `energie_J`; `mT`, `mTmax`, `mTcap` = average temperature increase, maximum temperature increase (including the sink), and maximum sensor temperature increase, respectively, in thousandths of a degree.
-
-## Assumptions (not specified in the paper; read before interpreting the results)
-
-- Node positions were taken from Figure 2 of the paper; **radio path loss is estimated, not measured**.
-- 2 packets/s per sensor, 505 s simulation duration, failure at t = 250 s, 1 alert every 10 packets, critical sensors 2 and 11.
-- Static nodes; associated with the sink before the simulation (`preConnected`, because BNS MAC association gets stuck with 16 sensors).
-- Hello interval: 1 s; ACK timeout: 0.2 s; 3 retransmissions. Transmission power: sensors and relays −20 dBm, sink −10 dBm.
-- Radio always on: energy consumption does not significantly differentiate the protocols. Mobility is not simulated.
-- Only IRAWP includes a secondary sink and replica nodes.
-
-## IRAWP Implementation Details
-
-Hello messages and neighbor table; next-hop selection rule (hop distance, temperature, energy); Level-0 alert (battery < 50% or temperature > 37.00175 °C: alert sent to the sink, node becomes inactive, replica takes over); Level-1 alert (shortest path avoiding hot nodes, otherwise the least-heated neighbor); Level-2 alert (flooding); relayed sink ACK; 3 retransmissions, after which the alert is retained and resent every second; message prioritization (network and MAC queue); packet returned to the sender if forwarding is blocked; silent-neighbor detection (10 Hello periods, only if its link was previously reliable); secondary sink takeover when no new sink Hello sequence number is received (directly or relayed) for 3 periods; data copied to the secondary sink through **overhearing** (MAC `overhear` parameter).
-
-## Known Limitations
-
-- **The actuator is not simulated** (assumption). The packet-return mechanism is never triggered in scenarios A–G.
-- Without failures, IRAWP and HEALTH perform similarly. In scenario D (no failure), measurements are identical in 9 out of 10 repetitions. IRAWP has approximately a 1-percentage-point lower delivery ratio than HEALTH in scenario A.
-- Neighbor-failure reporting (`scripts/rapports_voisins.py`): reports a failure when a node goes down (B, E); without failures, there are 0.1 false reports per simulation in A and B, and none in D and E. After a sink failure (C, F), approximately 5 false reports per simulation remain (Hello losses around the takeover; the cause has not been analyzed in detail). In G, reports concern sensor 11, which is deliberately overheated: these reports are correct, although the script counts them as "false" (it only knows about `failAt` failures).
-- No unjustified secondary sink takeover occurred in the 50 simulations without sink failure (A, B, D, E, G).
-- The secondary sink retains a copy of 84–92% of the packets received by the primary sink before the failure (`scripts/copie_sink_secondaire.py`); frames transmitted by a relay are not overheard (they are more numerous in Architecture 1).
-- The inter-WBAN protocol (IREWP) is not simulated here. PERA is not compared.
-
-## BNS Modifications (`patches/bns.patch`)
-
-Packet-count limit (`ThroughputTest`); programmed failure (`ResourceManager.failAt`); energy and temperature measurements (`TemperatureManager`); `BaselineBANMac` modifications: secondary sink takeover (the new hub's sequence numbers continue from those of the old one; otherwise, nodes reject its frames as duplicates), prior association, transmission-queue prioritization, overhearing, no ACK for broadcasts, unique MAC identifiers; fix for an LATOR crash (timer scheduled in the past).
-
-`installer_bns.sh` also removes the `agent` and `manager` directories from Antidote, which are not needed here.
-
-## Credits and Licenses
-
-Castalia (NICTA); BNS and LATOR (MidiaCom, UFF): https://github.com/midiacom/BNS-Framework — their original licenses must be respected.
-
-HEALTH: based on the master's thesis by Hachemane and Hadjkali (USTHB, 2022) and Oussane et al.; reimplemented here based on these descriptions, not on their source code.
+## Crédits et licences
+Castalia (NICTA) ; BNS et LATOR (MidiaCom, UFF) : https://github.com/midiacom/BNS-Framework — respecter leurs licences d'origine.
+HEALTH : mémoire de master de Hachemane et Hadjkali (USTHB, 2022) et Oussane et al. ; réimplémenté ici d'après ces descriptions, pas d'après leur code.

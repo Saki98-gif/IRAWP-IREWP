@@ -13,7 +13,10 @@ ARCH2 = ['P','S','2','3','5','6','7','10','11','2s','11s']
 SCEN = {'A':(ARCH1,[],['11','2']), 'B':(ARCH1,['2','11'],['2']), 'C':(ARCH1,['P'],['5']),
         'D':(ARCH2,[],['7']), 'E':(ARCH2,['11'],['11']), 'F':(ARCH2,['P'],['6']),
         # H : panne du sink principal en Arch1 avec alertes de niveau 2 (capteurs critiques 11 et 2, comme en A)
-        'H':(ARCH1,['P'],['11','2'])}
+        'H':(ARCH1,['P'],['11','2']),
+        # K : controle de H (hors article) = H avec des alertes de niveau 1 (sans diffusion) envoyees par les memes capteurs 11 et 2
+        'K':(ARCH1,['P'],['11','2'])}
+NIVEAU1 = {'K'}   # scenarios dont les emetteurs d'alertes sont configures en niveau 1 (criticalSensor = false)
 # HYPOTHESES (absentes de l'article)
 DEBIT, DUREE, T_PANNE, UN_SUR = 2, 505, 250, 10
 CRITIQUES, REPLIQUES = {'2','11'}, {'2s':'2','11s':'11'}
@@ -65,7 +68,7 @@ SN.node[*].Application.collectTraceInfo = true
                 ini += f'SN.node[{num[n]}].Application.packet_rate = {DEBIT}\n'
             if proto != 'lator' and primaire in alertes and (n in capteurs or n in REPLIQUES):
                 ini += f'SN.node[{num[n]}].Communication.Routing.alertEvery = {UN_SUR}\n'
-                ini += f'SN.node[{num[n]}].Communication.Routing.criticalSensor = {str(primaire in CRITIQUES).lower()}\n'
+                ini += f'SN.node[{num[n]}].Communication.Routing.criticalSensor = {str(primaire in CRITIQUES and sc not in NIVEAU1).lower()}\n'
         if proto == 'irawp':
             ini += f'SN.node[{num["S"]}].Communication.Routing.secondarySink = true\nSN.node[{num["S"]}].Communication.Routing.collectTraceInfo = true\n'
             for r, p in REPLIQUES.items(): ini += f'SN.node[{num[r]}].Communication.Routing.replicaOf = {num[p]}\n'
@@ -84,7 +87,7 @@ with open(os.path.join(g,'omnetpp.ini'),'a') as f:
 
 # Trace de routage (necessaire a comparer.py) pour HEALTH et IRAWP ; IRAWP : le sink secondaire (noeud 1)
 # ecoute les donnees envoyees au sink principal
-for x in 'ABCDEFGH':
+for x in 'ABCDEFGHK':
     for p in ('health','irawp'):
         ini = os.path.join(castalia,'Simulations',f'pannes_{p}_{x}','omnetpp.ini')
         if not os.path.exists(ini): continue

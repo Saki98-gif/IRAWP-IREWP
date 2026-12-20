@@ -1,0 +1,5 @@
+K irawp  livre=0.836±0.005 | apres_panne=0.841±0.005 | alertes=1.000±0.000 | med=21.496±0.287 | p95=51.164±0.146 | energie_J=1.201±0.000 | mT=0.448±0.002 | mTmax=2.717±0.008 | mTcap=0.403±0.004
+
+# Scenario K (controle de H, hors article) : Arch1, panne du sink principal a t = 250 s, IRAWP seul, 10 repetitions.
+# Identique a H (alertes envoyees par les capteurs 11 et 2) sauf criticalSensor = false : alertes de niveau 1, sans diffusion.
+# Reprise du sink secondaire apres la panne : 2,54 a 2,63 s. Livraison 83,6 % (C : 83,5 % ; H : 81,0 %).

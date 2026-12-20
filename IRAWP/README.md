@@ -25,6 +25,7 @@ Testé sous Ubuntu 24.04 (Docker possible sur Mac). Prérequis : `g++ make bison
 Essai rapide (environ 1 min) : `N=1 SCEN="A D" PROTOS="irawp health" SCEN_CMP=AD bash scripts/reproduire.sh ...`
 Le test complet (3 protocoles × 6 scénarios × 10 répétitions) dure plusieurs heures.
 Scénario H (panne du sink, alertes de niveau 2) : `SCEN=H bash scripts/lancer.sh <Castalia> <protocole>`, résultats dans `results/resultats_pannes_H.txt`.
+Scénario K (contrôle de H, hors article : mêmes émetteurs 11 et 2 mais alertes de niveau 1) : `SCEN=K bash scripts/lancer.sh <Castalia> irawp`, résultats dans `results/resultats_pannes_K.txt`.
 Figures de livraison, d'alertes et de température (A à F et H) : `python3 scripts/tracer_figures.py results <dossier de sortie>` (matplotlib, police Inter).
 Scénario G (alerte de niveau 0) : `SCEN=G bash scripts/lancer.sh <Castalia> irawp`.
 Les traces (`Castalia-Trace.txt`, ~24 Mo par simulation) ne sont pas versionnées ; elles sont recréées à l'exécution.

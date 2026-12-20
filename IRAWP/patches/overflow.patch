@@ -1,0 +1,95 @@
+diff -ruN a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc
+--- a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc
++++ b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.cc
+@@ -370,6 +370,40 @@
+ 			if (wbanRank(v[i]) == r) TXBuffer.push(v[i]);
+ }
+ 
++/* File d'emission pleine : au lieu de jeter le paquet qui arrive (queue de file), on jette le paquet le moins prioritaire
++ * (le plus recent de ce rang) si le nouveau est strictement plus prioritaire. Parametre pushOut (faux : comportement d'origine). */
++int BaselineBANMac::bufferPacketPrio(cPacket *pkt) {
++	int cap = par("alertCap");
++	if (cap <= 0 && (!(bool)par("pushOut") || (int)TXBuffer.size() < macBufferSize)) return bufferPacket(pkt);
++	std::vector<cPacket *> v;
++	while (!TXBuffer.empty()) { v.push_back(TXBuffer.front()); TXBuffer.pop(); }
++	// plafond d'alertes en attente : borne l'attente d'une alerte derriere les autres alertes
++	if (cap > 0 && wbanRank(pkt) >= 2) {
++		int n = 0, oldest = -1;
++		for (size_t i = 0; i < v.size(); i++)
++			if (wbanRank(v[i]) >= 2) { n++; if (oldest < 0 && wbanRank(v[i]) <= wbanRank(pkt)) oldest = (int)i; }
++		if (n >= cap) {
++			if ((bool)par("capDropOldest") && oldest >= 0) { cancelAndDelete(v[oldest]); v.erase(v.begin() + oldest); }
++			else {
++				for (size_t i = 0; i < v.size(); i++) TXBuffer.push(v[i]);
++				cancelAndDelete(pkt); return 0;
++			}
++		}
++	}
++	if (!(bool)par("pushOut") || (int)v.size() < macBufferSize) {
++		for (size_t i = 0; i < v.size(); i++) TXBuffer.push(v[i]);
++		return bufferPacket(pkt);
++	}
++	int victim = -1, minRank = wbanRank(pkt);
++	for (size_t i = 0; i < v.size(); i++)
++		if (wbanRank(v[i]) <= minRank) { minRank = wbanRank(v[i]); victim = (int)i; }
++	if (victim >= 0 && minRank < wbanRank(pkt)) {
++		cancelAndDelete(v[victim]); v.erase(v.begin() + victim);
++	}
++	for (size_t i = 0; i < v.size(); i++) TXBuffer.push(v[i]);
++	return bufferPacket(pkt);
++}
++
+ void BaselineBANMac::fromNetworkLayer(cPacket *pkt, int dst) {
+ 	BaselineMacPacket *BaselineBANDataPkt = new BaselineMacPacket("BaselineBAN data packet",MAC_LAYER_PACKET);
+ 	encapsulatePacket(BaselineBANDataPkt,pkt);
+@@ -380,7 +414,7 @@
+     int nextHop = neighborhood.getRelay(dst);
+ 
+ 	if (nextHop == connectedHID || nextHop == dst || nextHop == BROADCAST_NID || neighborhood.getOrdenador() == 0) {
+-		if (bufferPacket(BaselineBANDataPkt)) {
++		if (bufferPacketPrio(BaselineBANDataPkt)) {
+ 			prioritize();
+ 			attemptTX();
+ 		} else {
+@@ -393,7 +427,7 @@
+ 		encapsulateRelayedPacket(BaselineBANRelayPkt, BaselineBANDataPkt);
+ 		setHeaderFields(BaselineBANRelayPkt, I_ACK_POLICY, DATA, RESERVED, nextHop);
+ 		BaselineBANRelayPkt->setBANSecurity(1);
+-		if (bufferPacket(BaselineBANRelayPkt)) {
++		if (bufferPacketPrio(BaselineBANRelayPkt)) {
+ 			prioritize();
+ 			attemptTX();
+ 			collectOutput("MAC Relay", "Sensor sending");
+@@ -450,7 +484,7 @@
+ 					setHeaderFields(BaselineBANRelayPkt,I_ACK_POLICY,DATA,RESERVED,BaselineDataPkt->getDestination());
+ 					BaselineBANRelayPkt->setBANSecurity(1);
+ 					trace() << "Relay - Relaying frame from: " << BaselineDataPkt->getSource() << " to: " << BaselineDataPkt->getDestination();
+-					if (bufferPacket(BaselineBANRelayPkt)) {
++					if (bufferPacketPrio(BaselineBANRelayPkt)) {
+ 			prioritize();
+ 						attemptTX();
+ 						collectOutput("MAC Relay", "Packet Relayed");
+diff -ruN a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.h b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.h
+--- a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.h
++++ b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.h
+@@ -259,6 +259,7 @@
+         bool getIsHub() {return this->isHub;}
+         void takeOver();
+         void prioritize();
++        int bufferPacketPrio(cPacket *pkt);
+         // correctif : un delai negatif declenche le minuteur immediatement
+         void setTimer(int index, simtime_t delai) { VirtualMac::setTimer(index, delai < 0 ? SIMTIME_ZERO : delai); }
+ };
+diff -ruN a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.ned b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.ned
+--- a/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.ned
++++ b/Castalia/src/node/communication/mac/baselineBanMac/BaselineBANMac.ned
+@@ -27,6 +27,9 @@
+ 	double allocationSlotLength = default(1);	//in msecs, defines how long is a slot
+ 
+ 	bool overhear = default(false);	// le sink secondaire ecoute les donnees envoyees au sink principal
++	int alertCap = default(0);	// nb max d'alertes (rang >= 2) en attente dans la file d'emission, 0 = sans plafond
++	bool capDropOldest = default(false);	// plafond atteint : jeter la plus ancienne alerte (sinon la nouvelle)
++	bool pushOut = default(false);	// file d'emission pleine : le paquet le moins prioritaire est jete a la place du nouveau
+ 	bool preConnected = default(false);	// capteurs associes au sink avant la simulation
+ 	int beaconPeriodLength = default(32);		//in slots, defined for the Hub
+ 	int RAP1Length= default(16);					//in slots, defined for the Hub

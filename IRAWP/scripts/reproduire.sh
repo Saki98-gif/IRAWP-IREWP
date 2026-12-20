@@ -9,6 +9,7 @@ ICI=$(cd "$(dirname "$0")" && pwd); DEPOT=$(dirname "$ICI"); C=$(cd "$1" && pwd)
 export PATH=$W/omnetpp-4.6/bin:$PATH LD_LIBRARY_PATH=$W/omnetpp-4.6/lib
 cd "$C/.."
 git apply --reverse --check "$DEPOT/patches/bns.patch" 2>/dev/null || git apply "$DEPOT/patches/bns.patch"
+git apply --reverse --check "$DEPOT/patches/overflow.patch" 2>/dev/null || git apply "$DEPOT/patches/overflow.patch"   # controle de debordement du tampon MAC (desactive par defaut)
 mkdir -p "$C/src/node/communication/routing/wbanRouting"
 cp "$DEPOT"/src/wbanRouting/* "$C/src/node/communication/routing/wbanRouting/"
 cd "$C" && ./makemake > mk.log 2>&1 && make -j2 > make.log 2>&1

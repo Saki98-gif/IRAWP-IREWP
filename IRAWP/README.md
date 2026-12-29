@@ -28,11 +28,15 @@ Scénario H (panne du sink, alertes de niveau 2) : `SCEN=H bash scripts/lancer.s
 Scénario K (contrôle de H, hors article : mêmes émetteurs 11 et 2 mais alertes de niveau 1) : `SCEN=K bash scripts/lancer.sh <Castalia> irawp`, résultats dans `results/resultats_pannes_K.txt`.
 Figures de livraison, d'alertes et de température (A à F et H) : `python3 scripts/tracer_figures.py results <dossier de sortie>` (matplotlib, police Inter).
 
-Figure de montée en charge (Figure 7, avec barres d'erreur IC 95 %) : `python3 scripts/tracer_charge.py results/resultats_charge.txt figures/Figure_7.pdf`
+Figure de livraison au cours du temps (Figure 6, scénario H) : après avoir lancé H pour les trois protocoles (10 répétitions), `python3 scripts/tracer_temps.py <Castalia> <dossier de sortie>`.
+
+Figure de montée en charge (Figure 8, avec barres d'erreur IC 95 %) : `python3 scripts/tracer_charge.py results/resultats_charge.txt figures/Figure_8.pdf`
+
 Scénario G (alerte de niveau 0) : `SCEN=G bash scripts/lancer.sh <Castalia> irawp`.
+
 Les traces (`Castalia-Trace.txt`, ~24 Mo par simulation) ne sont pas versionnées ; elles sont recréées à l'exécution.
-`scripts/generer_scenarios.py` régénère le dossier `simulations/` ; `scripts/ajuster_affaiblissement.py` donne l'ajustement
-PL(d) = 60,0 + 19,1·log10(d) dB utilisé pour le canal.
+
+`scripts/generer_scenarios.py` régénère le dossier `simulations/` ; `scripts/ajuster_affaiblissement.py` donne l'ajustement PL(d) = 60,0 + 19,1·log10(d) dB utilisé pour le canal.
 
 **Étude d'ablation** (IRAWP complet contre une variante où un seul mécanisme est désactivé ; scénarios B, C, E, F, et G pour le thermique) :
 
@@ -57,7 +61,7 @@ Métriques (`scripts/comparer.py`) : `livre` = mesures reçues / attendues sur t
 `apres_panne` idem après t = 250 s ; `alertes` = alertes reçues ; `med`, `p95` = délai médian / 95e centile (ms) ;
 `energie_J` ; `mT`, `mTmax`, `mTcap` = échauffement moyen, maximal (sink inclus) et maximal des capteurs, en millièmes de degré.
 
-## Hypothèses (absentes de l'article, à lire avant d'interpréter les chiffres)
+## Hypothèses 
 - Positions des nœuds relevées sur la figure 2 de l'article ; **affaiblissement radio estimé**, pas mesuré.
 - 2 paquets/s par capteur, 505 s de simulation, panne à t = 250 s, 1 alerte tous les 10 paquets, capteurs critiques 2 et 11.
 - Nœuds statiques ; associés au sink avant la simulation (`preConnected`, la connexion MAC de BNS se bloque avec 16 capteurs).

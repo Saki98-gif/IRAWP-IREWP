@@ -12,7 +12,7 @@ et teste l'alerte de niveau 0 (scénario G).
 |---|---|
 | `src/wbanRouting/` | Module de routage écrit pour l'étude : IRAWP et HEALTH (`WbanRouting.cc/.h/.ned`, paquet `WbanRoutingPacket.msg`). LATOR est celui fourni par BNS. |
 | `patches/bns.patch` | Modifications apportées aux fichiers de BNS (voir plus bas). |
-| `simulations/` | Les configurations : `pannes_<lator\|health\|irawp>_<A..F,H>`, `pannes_irawp_G` les 17 variantes d'ablation `abl_<variante>_<scénario>` et les 12 dossiers de charge `charge_<prio|noprio>_<débit>` (`omnetpp.ini`, `pathLossMap.txt`, `meta.json`). |
+| `simulations/` | Les configurations : `pannes_<lator\|health\|irawp>_<A..F,H>`, `pannes_irawp_G` les 17 variantes d'ablation `abl_<variante>_<scénario>` et les 18 dossiers de charge `charge_<noprio|prio|ovf>_<débit>` (5, 10, 20, 50, 100, 200 paquets/s) (`omnetpp.ini`, `pathLossMap.txt`, `meta.json`). |
 | `scripts/` | Installation, génération des scénarios, lancement, calcul des métriques. |
 | `results/` | `resultats_pannes.txt` : résultats de l'article (10 répétitions, moyenne ± IC 95 %) ; `resultats_ablation.txt` : étude d'ablation ; `resultats_charge.txt` : effet des priorités sous charge croissante ; `mesures/` : énergie et température de chaque répétition. |
 
@@ -27,6 +27,8 @@ Le test complet (3 protocoles × 6 scénarios × 10 répétitions) dure plusieur
 Scénario H (panne du sink, alertes de niveau 2) : `SCEN=H bash scripts/lancer.sh <Castalia> <protocole>`, résultats dans `results/resultats_pannes_H.txt`.
 Scénario K (contrôle de H, hors article : mêmes émetteurs 11 et 2 mais alertes de niveau 1) : `SCEN=K bash scripts/lancer.sh <Castalia> irawp`, résultats dans `results/resultats_pannes_K.txt`.
 Figures de livraison, d'alertes et de température (A à F et H) : `python3 scripts/tracer_figures.py results <dossier de sortie>` (matplotlib, police Inter).
+
+Figure de montée en charge (Figure 7, avec barres d'erreur IC 95 %) : `python3 scripts/tracer_charge.py results/resultats_charge.txt figures/Figure_7.pdf`
 Scénario G (alerte de niveau 0) : `SCEN=G bash scripts/lancer.sh <Castalia> irawp`.
 Les traces (`Castalia-Trace.txt`, ~24 Mo par simulation) ne sont pas versionnées ; elles sont recréées à l'exécution.
 `scripts/generer_scenarios.py` régénère le dossier `simulations/` ; `scripts/ajuster_affaiblissement.py` donne l'ajustement
@@ -39,13 +41,13 @@ PL(d) = 60,0 + 19,1·log10(d) dB utilisé pour le canal.
     python3 scripts/comparer_ablation.py <Castalia> BCEFG
     python3 scripts/ablation_complements.py <Castalia> # délai des alertes, alerte de niveau 0 (G)
 
-**Priorités sous charge croissante** (IRAWP, architecture 2, sans panne ; 5 à 20 paquets/s : 105 s, 10 répétitions ; 50 à 200 paquets/s : 35 s, 5 répétitions ; `noprio` = `priorities=false`) :
+**Priorités sous charge croissante** (IRAWP, architecture 2, sans panne ; 5 à 20 paquets/s : 105 s ; 50 à 200 paquets/s : 35 s ; 10 répétitions dans tous les cas ; `noprio` = `priorities=false` ; `prio` = priorités ; `ovf` = priorités + contrôle de débordement de la file MAC, `MAC.pushOut=true`, `MAC.alertCap=8`, patch `patches/overflow.patch`) :
 
     python3 scripts/generer_charge.py <Castalia>
     # lancer chaque dossier charge_* comme les autres scénarios (lancer.sh), puis :
     python3 scripts/comparer_charge.py <Castalia> [débits]
 
-Résultat : jusqu'à 20 paquets/s aucun effet mesurable (les files ne se remplissent pas) ; de 50 à 200 paquets/s (réseau saturé) le délai médian des alertes reste d'environ 50 ms avec priorités contre 1,3 à 1,7 s sans, au prix d'une livraison plus faible des données ordinaires (≈ 6 points à 50 paquets/s). Ces débits sont très supérieurs à la charge réaliste (2 paquets/s) : l'expérience démontre le mécanisme, pas un gain en usage normal.
+Résultat : jusqu'à 20 paquets/s aucun effet mesurable (les files ne se remplissent pas) ; de 50 à 200 paquets/s (réseau saturé) le délai médian des alertes reste d'environ 50 ms avec priorités contre 1,3 à 1,6 s sans, au prix d'une livraison plus faible des données ordinaires (≈ 6 points à 50 paquets/s). Les priorités seules ne protègent pas la livraison des alertes (85, 36 et 17 % à 50, 100 et 200 paquets/s) ; avec le contrôle de débordement elle monte à 100, 99 et 89 %. Ces débits sont très supérieurs à la charge réaliste (2 paquets/s) : l'expérience démontre le mécanisme, pas un gain en usage normal. Les résultats sont en moyenne ± IC 95 % (t de Student, 10 répétitions).
 
 
 Variantes (paramètres de `WbanRouting`) : `noReplica` (la réplique ne prend jamais le relais), `secondarySink=false` avec `overhear=false` (pas de sink secondaire),

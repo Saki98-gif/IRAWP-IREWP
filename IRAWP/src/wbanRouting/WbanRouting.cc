@@ -354,15 +354,18 @@ void WbanRouting::timerFiredCallback(int index) {
 			setTimer(T_RETRY, ackTimeout);
 			break;
 		case T_DEFER:		// une alerte en attente par seconde
-			if (!deferred.empty() && !inactive) {
-				Pending w = deferred.front(); deferred.pop_front();
-				w.tries = maxRetries; w.due = simTime() + ackTimeout;
-				w.pkt->setAttempt(w.pkt->getAttempt() + 1);
-				pending[w.pkt->getDataId()] = w;
-				sendAlert(w.pkt->dup());
-			}
-			setTimer(T_DEFER, 1.0);
-			break;
+			for (deque<Pending>::iterator it = deferred.begin(); it != deferred.end(); ++it) {
+			// un noeud inactif ne renvoie que sa propre alerte de niveau 0
+			if (inactive && it->pkt->getType() != W_FAULT) continue;
+			Pending w = *it; deferred.erase(it);
+			w.tries = maxRetries; w.due = simTime() + ackTimeout;
+			w.pkt->setAttempt(w.pkt->getAttempt() + 1);
+			pending[w.pkt->getDataId()] = w;
+			sendAlert(w.pkt->dup());
+        break;
+    }
+    setTimer(T_DEFER, 1.0);
+    break;
 		case T_RESTORE:
 			toMacLayer(createRadioCommand(SET_TX_OUTPUT, highPower));
 			break;

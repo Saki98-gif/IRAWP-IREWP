@@ -55,6 +55,7 @@ Hello messages, so that AODV can detect its failure (RFC 3561, section 6.9).
 
 ## License
 Castalia Academic Public License (non-commercial use), see `LICENSE`.
+
 ### Notes for Ubuntu 24.04
 Build Antidote with:
 
@@ -70,3 +71,4 @@ Build Antidote with:
 Before running the simulations:
 
     export LD_LIBRARY_PATH=<omnetpp-4.6>/lib:<omnetpp-4.6>/lib/gcc:/usr/local/lib
+Figures of the paper: `python3 Simulations/inter/figures_article.py Simulations/inter figures`

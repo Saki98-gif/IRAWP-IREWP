@@ -48,7 +48,7 @@ Les traces (`Castalia-Trace.txt`, ~24 Mo par simulation) ne sont pas versionnée
 **Priorités sous charge croissante** (IRAWP, architecture 2, sans panne ; 5 à 20 paquets/s : 105 s ; 50 à 200 paquets/s : 35 s ; 10 répétitions dans tous les cas ; `noprio` = `priorities=false` ; `prio` = priorités ; `ovf` = priorités + contrôle de débordement de la file MAC, `MAC.pushOut=true`, `MAC.alertCap=8`, patch `patches/overflow.patch`) :
 
     python3 scripts/generer_charge.py <Castalia>
-    # lancer chaque dossier charge_* comme les autres scénarios (lancer.sh), puis :
+    bash scripts/lancer_charge.sh <Castalia> [débits]
     python3 scripts/comparer_charge.py <Castalia> [débits]
 
 Résultat : jusqu'à 20 paquets/s aucun effet mesurable (les files ne se remplissent pas) ; de 50 à 200 paquets/s (réseau saturé) le délai médian des alertes reste d'environ 50 ms avec priorités contre 1,3 à 1,6 s sans, au prix d'une livraison plus faible des données ordinaires (≈ 6 points à 50 paquets/s). Les priorités seules ne protègent pas la livraison des alertes (85, 36 et 17 % à 50, 100 et 200 paquets/s) ; avec le contrôle de débordement elle monte à 100, 99 et 89 %. Ces débits sont très supérieurs à la charge réaliste (2 paquets/s) : l'expérience démontre le mécanisme, pas un gain en usage normal. Les résultats sont en moyenne ± IC 95 % (t de Student, 10 répétitions).
@@ -62,7 +62,7 @@ Métriques (`scripts/comparer.py`) : `livre` = mesures reçues / attendues sur t
 `energie_J` ; `mT`, `mTmax`, `mTcap` = échauffement moyen, maximal (sink inclus) et maximal des capteurs, en millièmes de degré.
 
 ## Hypothèses 
-- Positions des nœuds relevées sur la figure 2 de l'article ; **affaiblissement radio estimé**, pas mesuré.
+- Positions des nœuds relevées sur la figure 4 de l'article ; **affaiblissement radio estimé**, pas mesuré.
 - 2 paquets/s par capteur, 505 s de simulation, panne à t = 250 s, 1 alerte tous les 10 paquets, capteurs critiques 2 et 11.
 - Nœuds statiques ; associés au sink avant la simulation (`preConnected`, la connexion MAC de BNS se bloque avec 16 capteurs).
 - Hello 1 s, attente d'ACK 0,2 s, 3 retransmissions. Puissance d'émission : capteurs et relais −20 dBm, sink −10 dBm.
@@ -86,7 +86,7 @@ reprise par le sink secondaire quand plus aucun nouveau numéro de Hello du sink
 - Aucune reprise injustifiée du sink secondaire sur les 50 simulations sans panne du sink (A, B, D, E, G).
 - Le sink secondaire garde une copie de 84 à 92 % des paquets reçus par le sink principal avant la panne (`scripts/copie_sink_secondaire.py`) ;
   les trames émises par un relais ne sont pas écoutées (plus nombreuses dans l'architecture 1).
-- Le protocole inter-WBAN (IREWP) n'est pas simulé ici. PERA n'est pas comparé.
+- Le protocole inter-WBAN (IREWP) n'est pas simulé dans ce dossier (voir ../IREWP). PERA n'est pas comparé.
 
 ## Modifications de BNS (`patches/bns.patch`)
 Limite de paquets (`ThroughputTest`) ; panne programmée (`ResourceManager.failAt`) ; mesures d'énergie et de température

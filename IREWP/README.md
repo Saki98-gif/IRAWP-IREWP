@@ -55,3 +55,18 @@ Hello messages, so that AODV can detect its failure (RFC 3561, section 6.9).
 
 ## License
 Castalia Academic Public License (non-commercial use), see `LICENSE`.
+### Notes for Ubuntu 24.04
+Build Antidote with:
+
+    ./autogen.sh
+    ./configure
+    make CFLAGS="-g -O2 -fcommon -Wno-error"
+    sudo make install && sudo ldconfig
+
+`setup.sh` also needs the release libraries of OMNeT++. In the OMNeT++ directory:
+
+    make MODE=release base
+
+Before running the simulations:
+
+    export LD_LIBRARY_PATH=<omnetpp-4.6>/lib:<omnetpp-4.6>/lib/gcc:/usr/local/lib
